@@ -18,7 +18,10 @@ To remove it: Settings → *Remove CMS Sync from this PC*, then delete the exe.
 1. On *"Windows protected your PC"*, click **More info**.
 2. Click **Run anyway**. You only need to do this once for each version.
 
-<!-- SCREENSHOT SPOT: docs/smartscreen.png, a real picture from a friend's PC, without personal data. -->
+| 1. Click More info | 2. Click Run anyway |
+|---|---|
+| <img src="https://raw.githubusercontent.com/belalmuhammad1/cms-sync/main/docs/smartscreen-1-more-info.png" alt="The Windows warning with the More info link" width="350"> | <img src="https://raw.githubusercontent.com/belalmuhammad1/cms-sync/main/docs/smartscreen-2-run-anyway.png" alt="The same window after More info, with the Run anyway button" width="350"> |
+
 No *Run anyway*? Then Smart App Control is on. It blocks the app until the signed version is out. Please don't turn it off for this app.
 
 ## Why it's safe to run

@@ -63,9 +63,9 @@ The app isn't signed yet, so Windows doesn't know who made it. If you downloaded
 1. On *"Windows protected your PC"*, click **More info**.
 2. Click **Run anyway**. You only need to do this once for each version.
 
-<!-- SCREENSHOT SPOT: a real picture of the "Windows protected your PC" window goes here, taken on a friend's PC, without personal data.
-     Save it as docs/smartscreen.png and replace this comment with:
-     ![The Windows warning, with More info and Run anyway](docs/smartscreen.png) -->
+| 1. Click More info | 2. Click Run anyway |
+|---|---|
+| <img src="docs/smartscreen-1-more-info.png" alt="The Windows warning with the More info link" width="350"> | <img src="docs/smartscreen-2-run-anyway.png" alt="The same window after More info, with the Run anyway button" width="350"> |
 
 **No *Run anyway*?** Then Smart App Control is on. It blocks the app until the signed version is out. Please don't turn it off for this app.
 
