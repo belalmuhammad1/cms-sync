@@ -114,8 +114,16 @@ CMS Sync is free software under the [GNU General Public License](LICENSE), versi
 
 ## Building from source
 
-- **Run it:** install Python 3.10 or newer from python.org (tick *Add to PATH*), download this repository, and double-click `run_from_source.bat`. This also works with Smart App Control on.
-- **Build the exe:** double-click `build.bat`. It makes `dist\CMSSync.exe` and the release zip `dist\CMSSync.zip`.
-- **Tests and code:** see the [developer notes](docs/developer-notes.md).
+**Only want to use the app? You don't need any of this.** Just get `CMSSync.zip` from [Download](#download).
+
+1. Install Python from [python.org](https://www.python.org/downloads/windows/) and tick *Add python.exe to PATH*. Python 3.12 is tested (3.12.10); 3.10 or newer should work.
+2. At the top of this page, click the green **Code** button → **Download ZIP**.
+3. Before you extract it: right-click the zip → **Properties** → tick **Unblock** → **OK**. Then extract it. Windows marks downloaded files, and Smart App Control blocks the `.bat` files without this step.
+4. **Run the app:** double-click `run_from_source.bat`. The first start takes a few minutes, because it downloads the packages the app needs.
+5. **Or build the exe:** double-click `build.bat`. It makes `dist\CMSSync.exe` and the release zip `dist\CMSSync.zip`.
+
+**With Smart App Control on:** running from source works, because Python itself is signed. We used it that way, but Windows checks each file on its own and could still block a part. `build.bat` can make the exe too, but Smart App Control then blocks that exe, because it isn't signed. Use `run_from_source.bat` instead.
+
+Tests and code: see the [developer notes](docs/developer-notes.md).
 
 Bugs, ideas and changes are welcome: [CONTRIBUTING.md](CONTRIBUTING.md).
