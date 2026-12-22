@@ -340,8 +340,6 @@ async def login(req: Request):
         return {"ok": True, "courses": len(courses)}
     if settings["username"] and settings["username"] != user:
         forget_password(settings["username"])
-    if not settings["username"] and not settings["last_sync"] and len(changes()) > 1:
-        settings["seen_version"] = VERSION          # someone new: nothing is "new" to them (the first release says welcome instead)
     settings["username"] = user
     saved = save_password(user, pw, bool(b.get("remember", True)))
     try:   # read course names and pick folders (opens each course page once)

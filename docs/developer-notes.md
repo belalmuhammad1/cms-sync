@@ -42,6 +42,9 @@ tools/notices.py        makes THIRD_PARTY_NOTICES.md, and checks that nothing in
 tools/version_info.py   the name and version Windows shows for the exe
 tools/check_build.py    checks the exe and the zip without running them, prints their SHA-256s
 tools/run_tests.py      runs every test suite
+tools/bootloader.py     compiles PyInstaller's bootloader for the build on GitHub (see False positives)
+tools/start_test.py     starts the built exe once, only on GitHub's servers
+tools/folder_build.py   an option: the app as a folder instead of one exe
 tools/lock.py           writes requirements-lock.txt for the build on GitHub
 tools/make_demo_semester.py   a made-up semester, and the README's pictures taken with it
 tools/release_zip.py    makes the release zip, CMSSync.zip: the exe, how to start, the licences
@@ -91,13 +94,27 @@ Apps made with PyInstaller are sometimes marked "suspicious" by a few antivirus 
 | 1.0.0 | Bkav | `W32.Malware` | 22 December 2026, by email to fpreport@bkav.com | waiting |
 | 1.0.0 | SecureAge | `Malicious` | 22 December 2026, by email to secureaplus@secureage.com | waiting |
 
-Version 1.0.0: 3 of 66 engines, 22 December 2026, [VirusTotal](https://www.virustotal.com/gui/file/45c67ae83306cbe05ca157f44c83568fb4d2aa1858d54a244c9013f4bbc3a636).
+### Scans on VirusTotal
 
-What was checked before calling 1.0.0 a false positive (22 December 2026):
+| Date | File | Flagged | Engines |
+|---|---|---|---|
+| 22 December 2026 | [1.0.0](https://www.virustotal.com/gui/file/45c67ae83306cbe05ca157f44c83568fb4d2aa1858d54a244c9013f4bbc3a636), ready-made bootloader | 3 of 66, later that day 3 of 68 | Microsoft `Trojan:Win32/Wacatac.B!ml`, Bkav `W32.Malware`, SecureAge `Malicious` |
+| 22 December 2026 | [trial build for 1.0.1](https://www.virustotal.com/gui/file/c492d1845adb3c9e384a5c78a7525152a7c1b8e2a189c3baa3ee2851c6cdefa6), own bootloader, not released | 2 of 66 | Bkav `W32.Malware.AB690D33`, SecureAge `Malicious` |
+
+Microsoft didn't flag the trial build. The folder variant wasn't scanned: releases stay one exe. Each build has its own SHA-256, so each release needs its own scan.
+
+### What was checked
+
+Before calling 1.0.0 a false positive (22 December 2026):
 - The released exe has the same SHA-256 as in the log of its build on GitHub.
 - All 61 program files (`.exe`, `.dll`, `.pyd`) inside are identical to those in the official packages, whose SHA-256s are in `requirements-lock.txt`, and in python.org's Python 3.12.10.
 - Its bootloader has the same code as the one PyInstaller 6.22.3 publishes. UPX isn't used.
 - Microsoft Defender on a PC (signatures 1.467.123.0) found nothing in the file.
+
+### What the build does about it, from 1.0.1 on
+- The bootloader is compiled on GitHub from PyInstaller's own source, so it isn't the ready-made one that malware shares. `tools/check_build.py` stops the build if it still is.
+- UPX is switched off, and checked.
+- A folder variant can be built as an option (*Run workflow*, tick the box). It doesn't unpack itself at every start, which some engines dislike. It isn't used for releases.
 
 ### When a version is flagged
 1. Compare the file's SHA-256 with the one in the release and in the build's log. If they differ, it isn't our file.

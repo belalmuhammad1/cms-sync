@@ -6,7 +6,7 @@ import re
 import sys
 from pathlib import Path
 
-VERSION = "1.0.0"           # raise it at each rebuild, with a new entry at the top of CHANGELOG.md
+VERSION = "1.0.1"           # raise it at each rebuild, with a new entry at the top of CHANGELOG.md
 FILE = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent)) / "CHANGELOG.md"
 
 

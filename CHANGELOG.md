@@ -3,6 +3,12 @@
 The app shows this text: Settings → About → What's new, and once by itself when a new version starts.
 Newest first. `VERSION` in `cmssync/version.py` must be the version at the top. Raise both for each release.
 
+## 1.0.1 — fewer false virus warnings (2026-12-22)
+
+- Fewer false virus warnings. Some antivirus programs, including Microsoft Defender, wrongly flagged version 1.0.0. The small part that starts the app is now made from its source code for CMS Sync, instead of a ready-made one that many other programs share. A few antivirus programs may still warn, because the app is new and not signed yet.
+- Each new version is now started once on GitHub's servers before it's released, to see that it opens.
+- Nothing else changed. Your files, settings and notes stay as they are.
+
 ## 1.0.0 — first release (2026-12-22)
 
 ### Starting

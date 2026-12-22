@@ -6,6 +6,11 @@ on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      folder:
+        description: "Also build the folder variant (an option, not released)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -49,6 +54,10 @@ jobs:
           .venv\Scripts\python tools\notices.py || exit /b 1
           git diff --exit-code
 
+      # PyInstaller's ready-made one is also in a lot of malware, so antivirus programs suspect it
+      - name: Compile the bootloader
+        run: .venv\Scripts\python tools\bootloader.py
+
       # the same settings as in build.bat (tests/e2e_version.py compares them). Only Windows on the PATH: GitHub's PCs have
       # developer kits there, and PyInstaller would pack their copies of Windows' own DLLs into the exe
       - name: Build
@@ -56,7 +65,7 @@ jobs:
         run: |
           set PATH=%SystemRoot%\System32;%SystemRoot%
           .venv\Scripts\python tools\version_info.py || exit /b 1
-          .venv\Scripts\python -m PyInstaller --noconfirm --onefile --windowed --name CMSSync ^
+          .venv\Scripts\python -m PyInstaller --noconfirm --onefile --noupx --windowed --name CMSSync ^
             --icon "cmssync\static\icon.ico" --version-file "build\version_info.txt" ^
             --add-data "cmssync\static;cmssync\static" --add-data "CHANGELOG.md;." ^
             --add-data "LICENSE;." --add-data "NOTICE;." --add-data "THIRD_PARTY_NOTICES.md;." ^
@@ -72,7 +81,30 @@ jobs:
       - name: Check what was built, and SHA-256s
         env:
           BUILD_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+          OWN_BOOTLOADER: "1"
         run: .venv\Scripts\python tools\check_build.py
+
+      - name: The exe starts
+        run: .venv\Scripts\python tools\start_test.py dist\CMSSync.exe
+
+      - name: Folder variant
+        if: ${{ inputs.folder }}
+        shell: cmd
+        run: |
+          set FULLPATH=%PATH%
+          set PATH=%SystemRoot%\System32;%SystemRoot%
+          .venv\Scripts\python tools\folder_build.py || exit /b 1
+          set PATH=%FULLPATH%
+          .venv\Scripts\python tools\start_test.py dist\folder\CMSSync\CMSSync.exe
+
+      - name: Keep the folder variant
+        if: ${{ inputs.folder }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: CMSSync-folder
+          path: dist/CMSSync-folder.zip
+          if-no-files-found: error
+          retention-days: 30
 
       - name: Keep the exe
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

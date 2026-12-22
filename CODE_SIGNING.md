@@ -26,11 +26,13 @@ version tag (`v*`) is pushed, or when it's started by hand, and it has no secret
 
 1. installs the exact packages in [requirements-lock.txt](requirements-lock.txt), each checked against its SHA-256;
 2. runs every test, and stops if one fails;
-3. builds `CMSSync.exe` with PyInstaller, and `CMSSync.zip` with the exe, READ ME and licences;
-4. checks what's inside (name and version in *Properties > Details*, icon, the app's files, no personal data) with `tools/check_build.py`, without starting the exe;
-5. prints the SHA-256s in its log and keeps both files for 30 days.
+3. compiles PyInstaller's bootloader (the part that starts the exe) from its source code, also checked against a SHA-256;
+4. builds `CMSSync.exe` with PyInstaller, and `CMSSync.zip` with the exe, READ ME and licences;
+5. checks what's inside (name and version in *Properties > Details*, icon, the app's files, no personal data) with `tools/check_build.py`, without starting the exe;
+6. starts the exe once, with empty app data, to see that it opens;
+7. prints the SHA-256s in its log and keeps both files for 30 days.
 
-Signing isn't connected yet, so version 1.0.0 isn't signed. Its files come from this build.
+Signing isn't connected yet, so releases aren't signed yet. They come from this build; steps 3 and 6 were added after version 1.0.0.
 
 ## Privacy
 

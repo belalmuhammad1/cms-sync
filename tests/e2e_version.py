@@ -54,7 +54,7 @@ check("someone new sees no What's new", state()["whats_new"] is False)
 s["username"] = "student.test"
 st = state()
 check("someone who used the app before does", st["whats_new"] is True and st["version"] == version.VERSION)
-check("it stays until it's closed", state()["whats_new"] is True and web.get("/api/changelog").json()["unseen"] == [version.VERSION])
+check("it stays until it's closed", state()["whats_new"] is True and web.get("/api/changelog").json()["unseen"] == [c["version"] for c in all_])
 web.post("/api/changelog/seen")
 check("closed: not again", state()["whats_new"] is False and web.get("/api/changelog").json()["changes"] == all_)
 real, version.FILE = version.FILE, Path(os.environ["CMSSYNC_HOME"]) / "log.md"

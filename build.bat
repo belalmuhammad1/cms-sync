@@ -10,7 +10,7 @@ set PY=.venv\Scripts\python
 %PY% -m pip install -r requirements.txt pyinstaller || goto :err
 %PY% tools\notices.py || goto :err
 %PY% tools\version_info.py || goto :err
-%PY% -m PyInstaller --noconfirm --onefile --windowed --name CMSSync ^
+%PY% -m PyInstaller --noconfirm --onefile --noupx --windowed --name CMSSync ^
   --icon "cmssync\static\icon.ico" --version-file "build\version_info.txt" ^
   --add-data "cmssync\static;cmssync\static" --add-data "CHANGELOG.md;." ^
   --add-data "LICENSE;." --add-data "NOTICE;." --add-data "THIRD_PARTY_NOTICES.md;." ^

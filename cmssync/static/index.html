@@ -563,13 +563,13 @@ async function load(){
   offerSetup();
   if (S.whats_new && S.setup === "done" && !document.querySelector(".modal.show")) showNews(true);
 }
-// the first release has nothing "new": a short welcome instead of the whole list
+// someone new hasn't seen any version: a short welcome instead of the whole list
 const WELCOME = ["Gets new course files from the CMS, names them and sorts them into your folders.", "Opens PDFs with highlights, notes and drawing, and a sheet next to its solution.", "Searches inside all your files and opens the right page.",
   "Makes one PDF for an exam, and gets your files ready for an AI.", "Shows your deadlines, exam countdowns and what might be missing.", "Keeps backups of your notes, and can undo what it changed."];
 async function showNews(onlyNew){
   const r = await api("changelog"), list = r.changes.filter(c => !onlyNew || r.unseen.includes(c.version));
   if (!list.length) return;
-  const first = onlyNew && r.changes.length === 1;
+  const first = onlyNew && r.unseen.length === r.changes.length;
   $("#newsTitle").textContent = onlyNew ? `${first ? "Welcome to" : "What's new in"} CMS Sync ${r.version}` : "What's new";
   $("#newsBody").innerHTML = first ? `<ul>${WELCOME.map(x => `<li>${x}</li>`).join("")}</ul><p class="hint">Press F1 any time for Help.</p>` : list.map(c => `${onlyNew && list.length === 1 ? "" : `<h3 class="newsver">${esc(c.version)}${c.name ? ": " + esc(c.name) : ""} <span class="muted">${esc(c.date)}</span></h3>`}`
     + c.groups.map(g => `${g.title ? `<h4>${esc(g.title)}</h4>` : ""}<ul>${g.items.map(i => `<li>${esc(i)}</li>`).join("")}</ul>`).join("")).join("");

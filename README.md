@@ -76,7 +76,6 @@ The app isn't signed yet, so Windows doesn't know who made it. If you downloaded
 - **Open source:** anyone can read all of the code, right here.
 - **Built in the open:** GitHub Actions builds the app from the code in this repository, not someone's own PC. Each [release](https://github.com/belalmuhammad1/cms-sync/releases) links to its build, and you can see [all builds](https://github.com/belalmuhammad1/cms-sync/actions/workflows/build.yml).
 - **You can check your download:** each release lists SHA-256 checksums. In PowerShell, run `Get-FileHash CMSSync.zip` in the folder with your download and compare.
-- **VirusTotal scan:** [version 1.0.0](https://www.virustotal.com/gui/file/45c67ae83306cbe05ca157f44c83568fb4d2aa1858d54a244c9013f4bbc3a636).
 - **Your password** stays in Windows Credential Manager and is only sent to the GUC CMS.
 - **Your data:** the app sends nothing anywhere else. See [Privacy](#privacy).
 

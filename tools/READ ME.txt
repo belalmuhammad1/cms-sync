@@ -1,4 +1,4 @@
-CMS Sync 1.0.0
+CMS Sync 1.0.1
 Downloads your GUC CMS course files, names them and sorts them into your folders.
 An unofficial student tool. It isn't made or approved by the GUC.
 

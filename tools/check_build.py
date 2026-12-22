@@ -23,6 +23,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tools"))
 from cmssync import version  # noqa: E402
+import bootloader  # noqa: E402
 import version_info  # noqa: E402
 
 LOOSE = ["CHANGELOG.md", "LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md"]
@@ -129,6 +130,13 @@ def main() -> int:
     check(f"version {version.VERSION}, also at the top of its changelog", inside == [version.VERSION] and heads[:1] == [version.VERSION], (inside, heads))
     texts, numbers = details(exe)
     check("Windows shows the right name and version in Properties > Details", texts == version_info.TEXTS and numbers == [version_info.NUMBERS] * 2, (texts, numbers))
+    check("not packed with UPX", b"UPX!" not in raw[:1_000_000])
+    kinds = json.loads(bootloader.NOTE.read_text(encoding="utf-8")) if bootloader.NOTE.is_file() else {}
+    own = bootloader.code(exe) == kinds.get("ours")
+    if os.environ.get("OWN_BOOTLOADER"):
+        check("its bootloader was compiled in this build", own)
+    else:
+        print("     its bootloader:", "compiled here" if own else "PyInstaller's ready-made one, or from another build")
     tag = os.environ.get("BUILD_TAG")
     if tag:
         check(f"the tag {tag} is that version", tag == "v" + version.VERSION)
