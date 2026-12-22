@@ -93,6 +93,8 @@ Apps made with PyInstaller are sometimes marked "suspicious" by a few antivirus 
 | 1.0.0 | Microsoft | `Trojan:Win32/Wacatac.B!ml` (`!ml`: a guess by machine learning) | 22 December 2026, 8:15 PM, form for software developers, submission ID `213f4fcc-a705-45b5-8b2f-adfbbe427e8c` | waiting (status: Submitted) |
 | 1.0.0 | Bkav | `W32.Malware` | 22 December 2026, by email to fpreport@bkav.com | waiting |
 | 1.0.0 | SecureAge | `Malicious` | 22 December 2026, by email to secureaplus@secureage.com | waiting |
+| 1.0.1 | Bkav | `W32.Malware.B91B1B5C` | not yet for this version | |
+| 1.0.1 | SecureAge | `Malicious` | not yet for this version | |
 
 ### Scans on VirusTotal
 
@@ -100,8 +102,9 @@ Apps made with PyInstaller are sometimes marked "suspicious" by a few antivirus 
 |---|---|---|---|
 | 22 December 2026 | [1.0.0](https://www.virustotal.com/gui/file/45c67ae83306cbe05ca157f44c83568fb4d2aa1858d54a244c9013f4bbc3a636), ready-made bootloader | 3 of 66, later that day 3 of 68 | Microsoft `Trojan:Win32/Wacatac.B!ml`, Bkav `W32.Malware`, SecureAge `Malicious` |
 | 22 December 2026 | [trial build for 1.0.1](https://www.virustotal.com/gui/file/c492d1845adb3c9e384a5c78a7525152a7c1b8e2a189c3baa3ee2851c6cdefa6), own bootloader, not released | 2 of 66 | Bkav `W32.Malware.AB690D33`, SecureAge `Malicious` |
+| 22 December 2026 | [1.0.1](https://www.virustotal.com/gui/file/10812f5eba4046dec24ceef15cbf7e4fca6f2ac2981f0f64d5c8a1d7b5e25147), own bootloader | 2 of 66 | Bkav `W32.Malware.B91B1B5C`, SecureAge `Malicious` |
 
-Microsoft didn't flag the trial build. The folder variant wasn't scanned: releases stay one exe. Each build has its own SHA-256, so each release needs its own scan.
+Microsoft didn't flag the trial build or 1.0.1. The folder variant wasn't scanned: releases stay one exe. Each build has its own SHA-256, so each release needs its own scan.
 
 ### What was checked
 
