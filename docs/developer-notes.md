@@ -87,9 +87,9 @@ Apps made with PyInstaller are sometimes marked "suspicious" by a few antivirus 
 
 | Version | Engine | Result | Reported | Outcome |
 |---|---|---|---|---|
-| 1.0.0 | Microsoft | `Trojan:Win32/Wacatac.B!ml` (`!ml`: a guess by machine learning) | to Microsoft, 22 December 2026, 8:15 PM, submission ID `213f4fcc-a705-45b5-8b2f-adfbbe427e8c` | waiting (status: Submitted) |
-| 1.0.0 | Bkav | `W32.Malware` | not yet | |
-| 1.0.0 | SecureAge | `Malicious` | not yet | |
+| 1.0.0 | Microsoft | `Trojan:Win32/Wacatac.B!ml` (`!ml`: a guess by machine learning) | 22 December 2026, 8:15 PM, form for software developers, submission ID `213f4fcc-a705-45b5-8b2f-adfbbe427e8c` | waiting (status: Submitted) |
+| 1.0.0 | Bkav | `W32.Malware` | 22 December 2026, by email to fpreport@bkav.com | waiting |
+| 1.0.0 | SecureAge | `Malicious` | 22 December 2026, by email to secureaplus@secureage.com | waiting |
 
 Version 1.0.0: 3 of 66 engines, 22 December 2026, [VirusTotal](https://www.virustotal.com/gui/file/45c67ae83306cbe05ca157f44c83568fb4d2aa1858d54a244c9013f4bbc3a636).
 
