@@ -1,4 +1,6 @@
 <!-- Copy this into the release. Fill in {VERSION}, {CHANGES}, {SIGNED}, {EXE_SHA256}, {ZIP_SHA256} and {RUN_URL}. -->
+**Download CMSSync.zip below under Assets.** The "Source code" files are only for developers and don't contain the app.
+
 CMS Sync {VERSION}, an unofficial app for GUC students. It logs into the GUC CMS with your own account, downloads your course files, and names and sorts them into your folders. You can read, annotate and search them, and see your deadlines.
 
 ## What's new

@@ -9,11 +9,13 @@ A free, unofficial Windows app that downloads, names and sorts your GUC course f
 
 ## Download
 
-### [⬇ Download CMS Sync for Windows](https://github.com/belalmuhammad1/cms-sync/releases/latest/download/CMSSync.zip)
+### [⬇ Download CMS Sync for Windows (CMSSync.zip)](https://github.com/belalmuhammad1/cms-sync/releases/latest/download/CMSSync.zip)
 
 [![Latest release](https://img.shields.io/github/v/release/belalmuhammad1/cms-sync?label=latest%20release)](https://github.com/belalmuhammad1/cms-sync/releases/latest)
 
 Windows 10 or 11, 64-bit. No install needed: unzip and run CMSSync.exe.
+
+**Don't use the green Code button or "Source code" files:** those are the code, not the app.
 
 <sub>[Only the exe](https://github.com/belalmuhammad1/cms-sync/releases/latest/download/CMSSync.exe) · [All releases](https://github.com/belalmuhammad1/cms-sync/releases)</sub>
 
@@ -117,7 +119,7 @@ CMS Sync is free software under the [GNU General Public License](LICENSE), versi
 **Only want to use the app? You don't need any of this.** Just get `CMSSync.zip` from [Download](#download).
 
 1. Install Python from [python.org](https://www.python.org/downloads/windows/) and tick *Add python.exe to PATH*. Python 3.12 is tested (3.12.10); 3.10 or newer should work.
-2. At the top of this page, click the green **Code** button → **Download ZIP**.
+2. At the top of this page, click the green **Code** button → **Download ZIP**. This is the one case where you use that button.
 3. Before you extract it: right-click the zip → **Properties** → tick **Unblock** → **OK**. Then extract it. Windows marks downloaded files, and Smart App Control blocks the `.bat` files without this step.
 4. **Run the app:** double-click `run_from_source.bat`. The first start takes a few minutes, because it downloads the packages the app needs.
 5. **Or build the exe:** double-click `build.bat`. It makes `dist\CMSSync.exe` and the release zip `dist\CMSSync.zip`.
