@@ -1,0 +1,95 @@
+# Developer notes
+
+How to report bugs and send changes: [CONTRIBUTING.md](../CONTRIBUTING.md).
+
+```
+main.py                 start-up: dashboard, or "--check" for the daily background run
+cmssync/cms.py          login (NTLM, falls back to basic auth), reading course lists and course pages
+cmssync/rules.py        naming engine (type detection, solution detection, patterns, custom rules)
+cmssync/sync.py         the engine: fingerprinting, new/updated detection, downloads, _Old versions, _Inbox, undo
+cmssync/store.py        settings.json, SQLite database, password in Windows Credential Manager
+cmssync/server.py       local dashboard API (127.0.0.1 only, per-launch secret token)
+cmssync/winsched.py     Windows daily task + notifications
+cmssync/desktop.py      app window (pywebview), tray icon (pystray), checks every N hours, quit
+cmssync/version.py      the version number, and CHANGELOG.md for "What's new"
+cmssync/pairs.py        which solution belongs to which sheet
+cmssync/firstrun.py     when the first-run setup shows, and which folders can be the main folder
+cmssync/gaps.py         files that seem to be missing from a course
+cmssync/search.py       search inside all files: reading them in the background, finding words
+cmssync/bundle.py       the exam bundle: choosing files, joining PDFs, slides per page, table of contents
+cmssync/toolbox.py      the AI toolbox: zip, PDF parts, text, upload folder
+cmssync/layout.py       folder layouts: the pattern, the preview of moves, moving and undoing
+cmssync/greeting.py     the greeting on Home, the study streak (hijridate, MIT licence, for Ramadan and Eid; works offline)
+cmssync/uninstall.py    "Remove CMS Sync from this PC"
+cmssync/errors.py       what you read when something fails, and what goes in the log
+cmssync/shortcuts.py    desktop / Start menu / Startup shortcuts
+cmssync/folders.py      picks each course's folder automatically
+cmssync/theme.py        the colours (black, dark grey, red, gold) and fonts used by the dashboard, logo and tray
+cmssync/static/pdfjs/   pdf.js 6.5.438, legacy build (Apache licence): the PDF viewer, bundled so nothing loads from the internet
+cmssync/static/fonts/   JetBrains Mono for numbers; Barlow for the logo, and for headings where Windows has no Bahnschrift (SIL Open Font License)
+tools/make_icon.py      makes icon.ico and cmssync/static/brand from the SVGs in branding/ (and draws the tray's sync arrows)
+cmssync/static/index.html   the dashboard UI
+cmssync/static/viewer.js    the preview panel: PDF viewer, pictures, Office files
+cmssync/static/pairs.js     two files side by side
+cmssync/static/gaps.js      the "Possible gaps" notes
+cmssync/static/picker.js    choosing files by weeks, exam and type (bundle.js and toolbox.js use it)
+cmssync/static/notes.js     writing on PDFs: tools, autosave, eraser, export
+cmssync/static/deadlines.js the Deadlines page, the strip on Home, exam dates
+cmssync/notes.py        stores your notes per file version; makes the annotated copy (pypdf)
+cmssync/deadlines.py    finds deadlines in the course pages' text
+cmssync/office.py       Windows thumbnails, and PowerPoint / Word / Excel to PDF through Office
+tools/notices.py        makes THIRD_PARTY_NOTICES.md, and checks that nothing in the exe is missing from it
+tools/version_info.py   the name and version Windows shows for the exe
+tools/check_build.py    checks the exe and the zip without running them, prints their SHA-256s
+tools/run_tests.py      runs every test suite
+tools/lock.py           writes requirements-lock.txt for the build on GitHub
+tools/make_demo_semester.py   a made-up semester, and the README's pictures taken with it
+tools/release_zip.py    makes the release zip, CMSSync.zip: the exe, how to start, the licences
+tests/                  a pretend CMS with a made-up course page, and the end-to-end tests
+```
+
+**Build the .exe** (on Windows): install Python 3.10+ from python.org (tick *Add to PATH*), then double-click `build.bat`. The result is `dist\CMSSync.exe`, and the release zip `dist\CMSSync.zip`, with READ ME and the licences.
+
+**Before each build:** raise `VERSION` in `cmssync/version.py` and add what changed at the top of `CHANGELOG.md` (short, for students). Everyone sees it once, when the new version starts.
+
+**Run without building:** `run_from_source.bat` (starts `.venv\Scripts\pythonw.exe main.py`: no console window).
+Options: `--tray` (start hidden in the tray), `--no-check` (skip the check on this start), `--check` (one quiet check).
+
+**Run the tests:** `.venv\Scripts\python tools\run_tests.py` runs them all. One at a time:
+```
+python tests/fake_cms.py 9100      (in one window)
+python tests/e2e.py                (in another)
+python tests/e2e_folders.py        (automatic course folders)
+python tests/e2e_matching.py       (which files you have, names, no server needed)
+python tests/e2e_bulk.py           (bulk download, cancel, undo batch, no server needed)
+python tests/e2e_moved.py          (files you moved, automatic checks, no server needed)
+python tests/e2e_home.py           (visits, preview, Office to PDF, no server needed)
+python tests/e2e_backup.py         (backups and restore, no server needed)
+python tests/e2e_bundle.py         (exam bundle, no server needed)
+python tests/e2e_toolbox.py        (AI toolbox, no server needed)
+python tests/e2e_semesters.py      (semesters, renamed main folder; starts its own fake CMS)
+python tests/e2e_version.py        (version, What's new, logo and icons in the page, no server needed)
+python tests/e2e_pairs.py          (sheet and solution pairs, no server needed)
+python tests/e2e_setup.py          (the first-run setup in Edge, needs the fake CMS)
+python tests/e2e_uninstall.py      (Remove CMS Sync in Edge, needs the fake CMS)
+python tests/e2e_help.py           (Help, the page explanations and the tour in Edge, needs the fake CMS)
+python tests/e2e_gaps.py           (possible gaps in a course, no server needed)
+python tests/e2e_search.py         (search inside all files, no server needed)
+python tests/e2e_layout.py         (folder layouts, reorganizing and undoing, no server needed)
+python tests/e2e_greeting.py       (the greeting on Home, streak, Ramadan and Eid, no server needed)
+python tests/e2e_study.py          (notes, export, studied, deadlines, no server needed)
+```
+
+## How it detects things
+* Each CMS file has a permanent ID (`data-contentid`) and an upload timestamp inside its link. A changed timestamp means it was re-uploaded. The new file is downloaded and its SHA-256 fingerprint compared, and only if the content really differs is your copy replaced. (Re-uploads with identical content are ignored.)
+* First run: a CMS file counts as "Have it" if a file with the planned name and the same size exists, or exactly one file in that course folder has the same size and type. Otherwise it's downloaded, and if the content turns out identical to a file you have under another name, the duplicate is dropped.
+* Waits ~0.7 s between CMS requests to be gentle on the server.
+
+## Where data lives
+`%APPDATA%\CMSSync\`: `settings.json`, `cmssync.db`, `cmssync.log`. Delete the folder to reset the app.
+
+## Backups
+`cmssync/backup.py`. One zip per semester (`cmssync.db` + `settings.json` with only that semester + `backup.json` with a digest, so nothing is written when nothing changed) plus `(previous)`. A restore is staged in `%APPDATA%\CMSSync\restore`, and `main.py` swaps it in at the next start, before the database is opened. `cmssync/archive.py` makes the full archive zip.
+
+## Semesters
+`settings.json` has a record per semester (`semesters`, `active`); `Settings.view(id)` reads `root_folder`, `courses`, `last_sync` and `last_here` from it, everything else is shared. Each has its own database file. The page says which semester it shows with the `X-Semester` header; timers and the tray always use the active one (`cmssync/semesters.py`). Everything that writes files goes through `Syncer.root`, which refuses when a folder that existed is gone.

@@ -1,0 +1,44 @@
+# Python and builds
+.venv/
+venv/
+__pycache__/
+*.pyc
+build/
+dist/
+*.spec
+*.exe
+*.zip
+
+# your data: settings, databases, backups, caches, logs, reports
+settings.json
+running.json
+*.db
+*.db-wal
+*.db-shm
+*.sqlite*
+*.log
+*.bak
+preview-cache/
+safety backups/
+_CMS Sync backups/
+.cmssync-tmp/
+reports/
+private/
+*.real.htm
+
+# course files (a semester folder never belongs here)
+Semester */
+*.pdf
+*.ppt
+*.pptx
+*.doc
+*.docx
+
+# this PC only
+.claude/
+CLAUDE.local.md
+.env
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini

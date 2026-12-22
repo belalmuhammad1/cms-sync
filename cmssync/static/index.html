@@ -1,0 +1,1250 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<html lang="en" data-theme="__THEME__">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CMS Sync</title>
+<link rel="icon" href="/brand/icon-tile.svg">
+<style id="theme">__THEME_CSS__</style>
+<style>
+/* every colour and font name comes from cmssync/theme.py */
+@font-face{font-family:Barlow;font-weight:100 600;font-display:swap;src:url(/fonts/Barlow-SemiBold.ttf) format('truetype')}
+@font-face{font-family:Barlow;font-weight:700 900;font-display:swap;src:url(/fonts/Barlow-Bold.ttf) format('truetype')}
+@font-face{font-family:'JetBrains Mono';font-weight:400;font-display:swap;src:url(/fonts/JetBrainsMono-Regular.woff2) format('woff2')}
+@font-face{font-family:'JetBrains Mono';font-weight:600 700;font-display:swap;src:url(/fonts/JetBrainsMono-SemiBold.woff2) format('woff2')}
+h1,h2,h3,th,button,nav button,.badge,.chip{font-family:var(--font-head)}
+.num,.stat b,.chip .n,input[type=number],input[type=time],input[type=date]{font-family:var(--font-num)!important;font-variant-numeric:tabular-nums}
+*{box-sizing:border-box}
+:focus-visible{outline:2px solid var(--gold);outline-offset:1px;box-shadow:var(--focus-ring)}
+input[type=radio]{accent-color:var(--gold)}
+/* checkboxes: a gold tick on a dark box (light theme: black tick on gold) */
+input[type=checkbox]:not(.switch){appearance:none;width:15px;height:15px;margin:0;flex:none;display:inline-grid;place-content:center;vertical-align:middle;border:1.5px solid var(--muted);border-radius:4px;background:var(--card);cursor:pointer}
+input[type=checkbox]:not(.switch):checked,input[type=checkbox]:not(.switch):indeterminate{border-color:var(--gold);background:var(--tick-bg)}
+input[type=checkbox]:not(.switch):checked::after{content:"";width:4px;height:8px;border:solid var(--tick);border-width:0 2px 2px 0;transform:translateY(-1px) rotate(45deg)}
+input[type=checkbox]:not(.switch):indeterminate::after{content:"";width:7px;height:2px;border:0;transform:none;background:var(--tick)}
+/* on/off switches: gold when on */
+input.switch{appearance:none;width:34px;height:18px;margin:0;flex:none;border-radius:999px;background:var(--line);position:relative;cursor:pointer;transition:background .18s}
+input.switch::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:var(--ink);transition:transform .18s}
+input.switch:checked{background:var(--gold)}
+input.switch:checked::after{transform:translateX(16px);background:var(--black)}
+.switchrow{display:flex;gap:10px;align-items:center}
+select:disabled{opacity:.45}
+.pickcol{width:34px;text-align:center}
+#filesTable td{vertical-align:middle}
+a{color:var(--ink-accent)}
+body{margin:0;font:14px/1.45 var(--font-body);background:var(--bg);color:var(--ink)}
+header{display:flex;align-items:center;gap:14px;padding:10px 24px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+header h1{font-size:17px;margin:0;font-weight:650;letter-spacing:.2px}
+header .sub{color:var(--muted);font-size:12.5px}
+.grow{flex:1}
+/* sidebar on the left, the page on the right (--top: the app window's title bar, --head: the page header in a browser) */
+:root{--top:0px;--head:51px}
+#shell{display:flex}
+#content{flex:1;min-width:0}
+#side{width:196px;flex:none;position:sticky;top:var(--top);height:calc(100vh - var(--top));display:flex;flex-direction:column;background:var(--card);border-right:1px solid var(--line);padding:14px 10px;overflow-y:auto}
+#side .brand{display:flex;align-items:center;gap:10px;padding:0 6px 14px;font:650 16px var(--font-head)}
+#side .brand img{width:44px;height:44px;margin:-3px}
+#newsBody{max-height:min(56vh,520px);overflow-y:auto;margin-top:6px}#newsBody h4{margin:14px 0 4px;font:600 14px var(--font-head)}#newsBody .newsver{margin:16px 0 0}#newsBody ul{margin:0;padding-left:18px}#newsBody li{margin:3px 0}
+.greet{display:block;font:600 22px/1.3 var(--font-head);color:var(--ink);background:none;border:0;padding:0;text-align:left;margin:2px 0 0}button.greet{cursor:pointer}button.greet:hover{text-decoration:underline;text-decoration-color:var(--gold);text-underline-offset:5px}
+.greetsub{color:var(--muted);font-size:13.5px;margin-top:4px}#greet:not(:empty){margin-bottom:16px}
+@keyframes flash{from{box-shadow:0 0 0 3px var(--gold)}}#newsCard{scroll-margin-top:calc(var(--top) + 70px)}.flash{animation:flash 1.6s ease-out}
+.sync{color:#ff3b3b}[data-theme=light] .sync{color:var(--red)}
+[data-theme=light] .on-dark,:root:not([data-theme=light]) .on-light{display:none!important}
+#semPick{position:relative;margin-bottom:10px}
+#semPick button{display:flex;align-items:center;gap:6px;width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+#semPick button span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#semBtn .ic{margin-left:auto;flex:none}#semPick #semBtn{flex-wrap:wrap}#semBtn>span:first-child{flex:1 1 0;min-width:60%}#semBtn .stag{order:3}
+#semMenu{position:absolute;left:0;right:0;top:100%;margin-top:4px;padding:4px;background:var(--card);border:1px solid var(--line);border-radius:10px;z-index:15;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+#semMenu button{border:0}#semMenu button:hover,#semMenu button.on{background:var(--soft)}#semMenu .more{color:var(--muted);font-size:12px}
+.stag{font-size:11px;padding:1px 6px;border-radius:99px;border:1px solid var(--line);color:var(--muted);flex:none}
+.card.strip{display:flex;align-items:center;gap:14px;flex-wrap:wrap;border-left:4px solid var(--gold)}.strip .btns{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.strip .grow{flex:1;min-width:260px}
+.archived #t-deadlines .btn,.archived #t-deadlines .icbtn{display:none}.archived #t-courses{opacity:.65}
+#side .foot{margin-top:auto;padding:12px 8px 0;font-size:12px;color:var(--muted)}
+#side .foot b,#side .foot .path{display:block;font-size:12px}
+nav{display:flex;flex-direction:column;gap:3px}
+nav button{display:flex;align-items:center;gap:11px;border:0;border-left:3px solid transparent;border-radius:7px;background:none;padding:9px 10px;font:14.5px var(--font-head);color:var(--muted);cursor:pointer;text-align:left}
+nav button .ic{width:18px;height:18px}
+nav button:hover{background:var(--raised)}
+nav button.on{background:var(--soft);color:var(--ink-accent);border-left-color:var(--gold);font-weight:600}
+@media(max-width:900px){#side{width:58px;padding:12px 7px}#side .brand{padding:0 3px 12px}#side .brand b,#side .foot,#semPick,nav button span{display:none}nav button{padding:10px}}
+main{padding:20px 24px;max-width:1500px;margin:0 auto}
+/* home */
+.news{display:grid;gap:2px}
+.news button{display:flex;align-items:center;gap:10px;width:100%;border:0;border-radius:7px;background:none;color:var(--ink);font:14px var(--font-body);text-align:left;padding:7px 8px;cursor:pointer}
+.news button:hover{background:var(--raised)}
+.news .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.news .ic{color:var(--muted)}
+.courses{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.card.course{margin:0;border-top:4px solid var(--c);cursor:pointer;display:flex;flex-direction:column;transition:transform .15s,border-color .15s}
+.card.course:hover{transform:translateY(-2px);border-right-color:var(--c);border-bottom-color:var(--c);border-left-color:var(--c)}
+.cname{border:0;background:none;color:var(--ink);padding:0;font:650 17px var(--font-head);text-align:left;cursor:pointer}
+.course .full{font-size:12.5px}
+.course .counts{margin:12px 0}
+.cfoot{display:flex;align-items:center;gap:8px;margin-top:auto;min-height:28px;font-size:12.5px}
+/* files: weeks, and the preview on the right */
+.tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.tools .bulk{margin:0}
+.wk td{padding:0;background:var(--raised)}
+.wk button{display:flex;align-items:center;gap:8px;width:100%;border:0;background:none;color:var(--ink);padding:8px 10px;font:14px var(--font-head);text-align:left;cursor:pointer;opacity:1}
+.wk button .ic{transition:transform .15s}
+.wk button[aria-expanded=false] .ic{transform:rotate(-90deg)}
+#filesTable tbody tr.wk:hover{background:none}
+#filesTable tr[data-id]{cursor:pointer}
+#t-files.withprev{display:grid;grid-template-columns:minmax(0,1fr) clamp(300px,42%,680px);gap:16px;align-items:start}
+.withprev .xp{display:none}
+.withprev .stat{flex:1;min-width:84px;padding:6px 10px}
+.withprev .stats{gap:8px}
+#prev{position:sticky;top:calc(var(--top) + var(--head) + 16px);height:calc(100vh - var(--top) - var(--head) - 32px);display:flex;flex-direction:column;margin:0;padding:12px}
+#prev>*{flex:none}
+#prev.full{position:fixed;inset:var(--top) 0 0 0;height:auto;z-index:15;border:0;border-radius:0;padding:10px 14px}
+.full .pmeta,.full .pbtns,.full details{display:none}
+body.reading{overflow:hidden}
+.phead{display:flex;gap:8px;align-items:flex-start;margin-bottom:6px}
+.phead b{flex:1;min-width:0;overflow-wrap:anywhere;font:600 15px var(--font-head)}
+#prev .pbody{flex:1;min-height:0;display:flex;gap:8px;margin:8px 0}
+#pside{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+#pside[hidden]{display:none}
+#pside .ptools{padding:0;flex-wrap:nowrap}
+#pside #psTools:not([hidden]){display:flex;align-items:center}
+#pside select{flex:1 1 90px;min-width:0;max-width:260px;padding:3px 6px;margin-right:4px}
+#psPage{width:52px;padding:2px 4px;text-align:right}
+#pside .pview{flex:1;min-height:0}
+.pview{flex:1;min-width:0;position:relative;display:grid;place-items:center;border:1px solid var(--line);border-radius:8px;overflow:auto;background:var(--bg)}
+.pview img{display:block;max-width:100%;max-height:100%}
+.pdfbox{position:absolute;inset:0;overflow:auto;outline-offset:-2px}
+.pdfViewer .page{margin:0 auto 8px!important;border:0!important;box-shadow:0 1px 5px rgba(0,0,0,.35)}
+.ptools,.pfind,.pnote{display:flex;flex-wrap:wrap;align-items:center;gap:2px;font-size:12.5px}
+.ptools{justify-content:center;padding-top:6px}
+.ptools{gap:0}
+.ptools i{width:3px}
+.full .ptools i{width:14px}
+.phead button,.ptools button,.pfind button{border:0;border-radius:6px;background:none;color:var(--ink);padding:5px;cursor:pointer;line-height:0}
+.phead button:hover,.ptools button:hover:not(:disabled),.pfind button:hover{background:var(--raised)}
+.phead .ic,.ptools .ic,.pfind .ic{width:17px;height:17px}
+.ptools button.on,.phead button.on{background:var(--soft);color:var(--ink-accent)}
+.ptools button{padding:4px}
+#pvPage{width:42px;padding:2px 4px;text-align:right;appearance:textfield}
+#pvPage::-webkit-inner-spin-button{display:none}
+#pvZoom{min-width:38px;text-align:center}
+.pfind{flex-wrap:nowrap;margin-top:6px}
+.pfind input[type=text]{flex:1;padding:3px 8px}
+#pvHits{padding:0 6px;white-space:nowrap}
+.pnotes{padding-top:2px}
+.ptools button:disabled{opacity:.35;cursor:default}
+#pvInk{display:inline-flex;align-items:center}
+.ptools button.ink{padding:4px}
+.ptools button.ink::before{content:"";display:block;width:15px;height:15px;border-radius:50%;background:var(--c);border:1px solid var(--muted)}
+.ptools button.ink.on::before{outline:2px solid var(--ink);outline-offset:1px}
+#pvInk input[type=range]{width:64px;margin:0 4px;accent-color:var(--gold)}
+#pvSaved{margin-left:6px;font-size:12px}
+#prev:not(.full) #pvSaved{display:none}
+.erasing .page{cursor:cell;user-select:none}
+.erasing .textLayer{pointer-events:none}
+.penning .annotationEditorLayer>*{pointer-events:none!important}
+.pdfbox .editToolbar{line-height:normal}
+.annotationEditorLayer:focus,.annotationEditorLayer:focus-visible{outline:none;box-shadow:none}
+#pbanner{background:var(--soft);color:var(--ink);flex-wrap:wrap}
+[data-theme=light] #pbanner{color:var(--black)}
+.pnote{gap:8px;margin-top:6px;padding:5px 9px;border-radius:7px;background:var(--raised)}
+.spin .ic{animation:spin 1.2s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#pthumbs{width:112px;flex:none;overflow-y:auto;padding:2px}
+#pthumbs button{display:block;width:100%;border:0;border-radius:6px;background:none;color:var(--muted);padding:4px;margin-bottom:4px;font-size:11px;cursor:pointer}
+#pthumbs button:hover{background:var(--raised)}
+#pthumbs button.on{background:var(--soft);color:var(--ink-accent)}
+#pthumbs canvas,#pthumbs .pg{display:block;width:100%;background:var(--white);margin-bottom:2px}
+#pthumbs .pg{aspect-ratio:1/1.35;opacity:.25}
+#prev summary{cursor:pointer;color:var(--muted);font-size:12.5px;margin-bottom:4px}
+#prev details{max-height:32%;overflow-y:auto}
+.pbtns{display:flex;flex-wrap:wrap;gap:4px 8px;margin-bottom:6px}
+#pinfo{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;margin:0;font-size:13px}
+#pinfo dt{color:var(--muted)}
+#pinfo dd{margin:0;overflow-wrap:anywhere}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:16px}
+.card h2{font-size:15px;margin:0 0 4px}
+.card p.hint{color:var(--muted);margin:0 0 12px;font-size:13px} .card p.subhint,#suBody p.subhint{margin:-2px 0 8px 26px;font-size:12px}
+button.btn{white-space:nowrap;font:14px var(--font-head);border:1px solid var(--line);background:var(--card);color:var(--ink);padding:6px 12px;border-radius:7px;cursor:pointer}
+button.btn:hover{border-color:var(--gold)}
+button.btn.danger{background:#c8102e;border-color:#c8102e;color:#fff;font-weight:600}
+button.btn.primary{background:var(--gold);border-color:var(--gold);color:var(--black);font-weight:600}
+button.btn.primary:hover{filter:brightness(1.08)}
+button.small{padding:3px 9px;font-size:12.5px}
+button.link{border:0;background:none;color:var(--ink-accent);cursor:pointer;padding:2px 4px;font:13px var(--font-head)}
+button.link:hover{text-decoration:underline}
+button:disabled{opacity:.45;cursor:default}
+input[type=text],input[type=password],input[type=time],input[type=date],input[type=number],select{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--ink);min-width:0}
+input[type=text]{width:100%}
+label.row{display:flex;gap:10px;align-items:center;margin:8px 0}
+div.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:8px 0}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:4px 11px;cursor:pointer;font-size:12.5px;color:var(--ink)}
+.chip.on{background:var(--soft);border-color:var(--gold);color:var(--ink-accent);font-weight:600}
+.chip .n{color:var(--muted);margin-left:4px;font-weight:400}
+.chip.on .n{color:inherit}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-weight:600;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.4px;padding:8px;border-bottom:1px solid var(--line)}
+td{padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:0}
+td .meta{color:var(--muted);font-size:12px}
+/* status badges. New = solid red, Updated = solid gold, problems = red OUTLINE with a warning sign */
+.badge{display:inline-block;padding:1px 9px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap;border:1.5px solid transparent}
+.b-new{background:var(--red);color:var(--white)}
+.b-updated{background:var(--gold);color:var(--black)}
+.b-recheck{background:var(--gold);color:var(--black);font-size:11px;padding:0 7px}
+.b-updwait{border-color:var(--gold);background:var(--updwait-bg);color:var(--ink)}
+.b-wait{background:var(--raised);color:var(--ink)}
+.b-review{border-color:var(--ink);color:var(--ink)}
+.b-have{color:var(--muted);padding-left:0;padding-right:0}
+.b-ignored{color:var(--muted);border:1.5px dashed var(--line)}
+.b-bad{border-color:var(--red);color:var(--ink);border-radius:5px}
+.b-bad::before,.err::before,.bad-line::before{content:"\26A0\FE0E";color:var(--red);margin-right:6px}
+.bad-line{font-size:12px;margin-top:3px}
+.path{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;overflow-wrap:break-word}
+.muted{color:var(--muted)}
+.bar{height:4px;background:var(--line);border-radius:4px;overflow:hidden;width:160px}
+.bar>div{height:100%;background:var(--gold);transition:width .3s}
+.toast{position:fixed;bottom:20px;right:20px;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;opacity:0;transition:.25s;pointer-events:none;max-width:420px;z-index:30}
+.toast.show{opacity:1}
+.err{border:1.5px solid var(--red);color:var(--ink);padding:9px 12px;border-radius:7px;margin-bottom:12px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:900px){.grid2{grid-template-columns:1fr}}
+.rules td input[type=text]{min-width:140px}
+.stats{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.stat{background:var(--card);border:1px solid var(--line);border-top:3px solid var(--line);border-radius:10px;padding:10px 16px;min-width:130px;cursor:pointer}
+.stat.s-new{border-top-color:var(--red)}
+.stat.s-updated{border-top-color:var(--gold)}
+.stat b{display:block;font-size:22px;font-weight:650}
+.stat span{color:var(--muted);font-size:12.5px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:20}
+.modal.show{display:flex}
+.modal .card{width:min(560px,94vw);margin:0}
+#bnBody{max-height:min(70vh,640px);overflow-y:auto}
+#bnBody details,#t-toolbox details{margin-top:6px}
+#bnBody .row label+label,#t-toolbox .row label+label{margin-left:12px}
+.cardhead{display:flex;align-items:center;gap:8px}.cardhead h2{margin:0 0 8px}.cardhead .grow{flex:1}#tbxIntro .cardhead{justify-content:space-between}
+#tbxIntro p,#tbxIntro ul{margin:6px 0;max-width:80ch}#tbxIntro ul{padding-left:20px}#tbxIntro li{margin:3px 0}
+#pageHelp .card p{margin:4px 0 8px;max-width:80ch}#pageHelp .cardhead{justify-content:space-between}#pageHelp.closed{display:flex;justify-content:flex-end;margin:-8px 0 6px}#pageHelp .helpq,#titlebar .helpq{margin-bottom:0}
+.hpTop{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.hpTop+.hpTop{margin-top:10px}.hpTop input{flex:1;min-width:200px}.hpTop .grow{flex:1}.hp p{max-width:80ch}.hp dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0;font-size:14px}.hp dt{color:var(--muted)}.hp dd{margin:0}
+#tour{position:fixed;inset:0;z-index:40}#tour[hidden]{display:none}#tourBox{position:fixed;border:2px solid var(--gold);border-radius:12px;box-shadow:0 0 0 200vmax rgba(0,0,0,.55);transition:all .18s ease-out}#tourCard{position:fixed;width:min(360px,calc(100vw - 24px));margin:0}#tourCard .btns{display:flex;gap:8px;align-items:center}#tourCard .grow{flex:1}
+.helpq{width:22px;height:22px;border-radius:50%;border:1px solid var(--line);background:none;color:var(--muted);cursor:pointer;margin-bottom:8px}.helpq:hover{border-color:var(--gold);color:var(--ink)}
+.tools4{display:grid;grid-template-columns:repeat(auto-fit,minmax(max(380px,40%),1fr));gap:10px;margin-bottom:10px}
+.tool{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:12px;cursor:pointer}.tool.on{border-color:var(--gold)}
+.tool>span,.tool>span>*{display:block}.tool .muted{font-size:12.5px;margin-top:2px}.tool .made{margin-top:6px;font-size:13px}
+#tbxMore{font-size:13px}.b-best{background:var(--gold);color:#111;margin-left:4px}#aiSel{min-width:min(360px,100%)}#tbxAi label{margin:0}
+.limits{width:100%}.limits input{width:100%;min-width:64px}.limits td,.limits th{padding:4px 6px 4px 0}#limitsCard{grid-column:1/-1}.btns{display:flex;gap:8px;flex-wrap:wrap}
+.menuwrap{position:relative}#promptMenu:not([hidden]){position:absolute;bottom:calc(100% + 6px);left:0;z-index:8;width:min(440px,80vw);display:flex;flex-direction:column;background:var(--raised);border:1px solid var(--line);border-radius:10px;padding:6px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+#promptMenu button{border:0;background:none;color:var(--ink);text-align:left;padding:8px 10px;border-radius:6px;cursor:pointer;font-size:13px}#promptMenu button:hover,#promptMenu button:focus-visible{background:var(--soft)}#promptMenu .edit{border-top:1px solid var(--line);border-radius:0 0 6px 6px;color:var(--muted)}
+.promptrow{display:flex;gap:6px;align-items:flex-start;margin-bottom:6px}.promptrow textarea{flex:1;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:13px var(--font-body);resize:vertical}
+.picklist{max-height:210px;overflow-y:auto;border:1px solid var(--line);border-radius:8px;padding:4px 10px;margin-top:6px}
+.picklist label{display:flex;gap:7px;align-items:baseline;padding:2px 0}.picklist label>span:nth-of-type(1){flex:1}
+.picklist .wk{font:600 12px var(--font-head);margin-top:6px}
+.estimate{margin:12px 0;padding:10px 12px;border-radius:8px;background:var(--raised);font-size:13px}.estimate .big{font-size:15px}
+.bigwarn{margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}.bigwarn .opts{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}
+ul.plain{margin:6px 0;padding-left:20px;max-height:180px;overflow-y:auto}
+code{background:var(--raised);padding:1px 5px;border-radius:4px;font-size:12.5px}
+#setupModal .card{width:min(760px,94vw);max-height:92vh;display:flex;flex-direction:column}#suBody{overflow-y:auto;min-height:min(300px,40vh);padding-right:6px}#suBody table input[type=text]{width:100%}
+#suBtns{display:flex;gap:8px;align-items:center;margin-top:16px}#suDots{display:flex;gap:7px;margin-bottom:14px}#suDots i{width:9px;height:9px;border-radius:50%;background:var(--line)}#suDots i.was{background:var(--gold);opacity:.45}#suDots i.on{background:var(--gold);width:24px;border-radius:5px}
+.sunote{border-left:3px solid var(--gold);padding:2px 0 2px 12px;margin:14px 0}.sudone{list-style:none;padding:0;margin:0 0 12px}.sudone li{display:flex;align-items:center;gap:8px;margin:6px 0}.sudone li .link{margin-left:auto}.sulist{padding-left:20px;margin:0 0 12px}.sulist li{margin:6px 0}
+.suTop{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}#suDots{margin:0!important}.suTop .xbtn{border:0;background:none;color:var(--muted);cursor:pointer;padding:4px}#suTree{margin:0;padding:12px;border-radius:8px;background:var(--raised);font-size:13px;line-height:1.5;overflow:auto}.sures{font:600 17px var(--font-head)}
+.arrow{color:var(--muted);padding:0 6px}
+.bulk{display:flex;gap:8px;align-items:center;margin-bottom:10px}
+.bulk:empty{display:none}
+.changed td{background:var(--raised)}
+/* the app window's own title bar (not shown in a browser) */
+#titlebar{display:flex;align-items:center;gap:10px;height:40px;padding-left:12px;background:var(--bg);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:6;user-select:none;app-region:drag;-webkit-app-region:drag}
+[hidden]{display:none!important}
+#titlebar img{width:24px;height:24px;margin:0 -2px}
+#titlebar b{font:600 13px var(--font-head)}
+#titlebar .muted{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#titlebar .grow{flex:1}
+#titlebar button{app-region:no-drag;-webkit-app-region:no-drag}
+#titlebar #checkBtn{padding:3px 12px;font-size:13px}
+.wbtns{display:flex;align-self:stretch}
+.wbtns button{width:46px;border:0;background:none;color:var(--ink);cursor:pointer;display:grid;place-content:center;font-size:14px}
+.wbtns button:hover{background:var(--raised)}
+.wbtns button.close:hover{background:var(--red);color:var(--white)}
+body.app{--top:40px;--head:0px}
+body.app header{display:none}           /* its buttons move to the title bar */
+.ic{width:1.15em;height:1.15em;flex:none;vertical-align:-.2em}
+/* course colour: a dot on chips, a tag on each file */
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--c);margin-right:6px}
+.ctag{display:inline-block;padding:0 7px;border-radius:999px;border:1px solid var(--c);background:color-mix(in srgb,var(--c) 16%,transparent);color:var(--ink);font:12px var(--font-head)}
+input[type=color]{width:34px;height:24px;padding:0;border:1px solid var(--line);border-radius:6px;background:none;cursor:pointer}
+.ftitle{display:flex;gap:8px;align-items:flex-start}
+.ftitle .ic{width:18px;height:18px;margin-top:1px;color:var(--muted)}
+#filesTable tbody tr{transition:background .15s}
+#filesTable tbody tr:hover{background:color-mix(in srgb,var(--ink) 4%,transparent)}
+#filesTable tbody tr.sel{background:var(--raised);box-shadow:inset 3px 0 0 var(--gold)}
+.pen .ic{width:14px;height:14px;margin:0;color:var(--ink-accent)}
+.icbtn .ic{width:17px;height:17px;vertical-align:-.25em}
+.stcol{width:44px;text-align:center;padding-left:4px;padding-right:4px}
+.tickbtn{border:0;background:none;padding:4px;color:var(--muted);cursor:pointer;line-height:0;border-radius:50%}
+.tickbtn .ic{width:20px;height:20px}
+.tickbtn.on{color:var(--ink-accent)}
+[data-theme=light] .tickbtn.on{background:var(--gold)}
+.studied{display:flex;align-items:center;gap:8px;font-size:12.5px;margin-top:8px}
+.studied .bar{flex:1;width:auto}
+.gaps{font-size:13px;margin-top:6px}.gaps>.link{margin-left:-6px}.gaps ul{margin:4px 0 0;padding-left:18px}.gaps li{margin:2px 0}.gaps.note{border-left:3px solid var(--gold);padding:4px 0 4px 12px;margin:10px 0}.gaps details{margin-top:4px}
+.examline{font:600 13.5px var(--font-head);margin-top:6px}
+.card.course.examweek{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}
+.dl{display:flex;align-items:center;gap:12px;padding:9px 4px;border-top:1px solid var(--line)}
+.dl:first-of-type{border-top:0}
+.dl .when{width:112px;flex:none}
+.dl .when b{display:block;font:600 14px var(--font-head)}
+.dl .what{flex:1;min-width:0}
+.dl .soon{color:var(--ink);font-weight:600}
+.next{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.next button{text-align:left;border:1px solid var(--line);border-left:4px solid var(--c);border-radius:8px;background:none;color:var(--ink);padding:8px 10px;cursor:pointer;font:inherit}
+.next button:hover{background:var(--raised)}
+.next .t{display:block;font:600 13.5px var(--font-head)}
+/* Search: a file, and under it its pages with the words */
+.sq{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.sq input[type=text]{flex:1 1 260px}
+.sq select{width:auto;max-width:220px}
+.sfile{padding:12px 0;border-top:1px solid var(--line)}
+.sfile>div{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.shit{display:flex;gap:12px;width:100%;text-align:left;background:none;border:0;border-radius:8px;padding:6px 8px;color:var(--ink);cursor:pointer;font:inherit;line-height:1.45}
+.shit:hover{background:color-mix(in srgb,var(--gold) 12%,transparent)}
+.shit .num{flex:0 0 72px;white-space:nowrap;color:var(--muted)}
+.shit mark{background:color-mix(in srgb,var(--gold) 38%,transparent);color:inherit;border-radius:3px;padding:0 1px}
+.empty{text-align:center;padding:36px 12px;color:var(--muted)}
+.empty .ic{width:42px;height:42px;stroke-width:1.5;margin-bottom:8px}
+.empty b{display:block;color:var(--ink);font:600 16px var(--font-head);margin-bottom:4px}
+/* movement */
+button.btn,.chip,.stat,nav button,button.link{transition:border-color .15s,background .15s,color .15s,filter .15s,transform .15s}
+.stat:hover{transform:translateY(-2px);border-color:var(--muted)}
+.stat.s-new:hover{border-top-color:var(--red)}
+.stat.s-updated:hover{border-top-color:var(--gold)}
+.chip:hover{border-color:var(--gold)}
+nav button:hover{color:var(--ink)}
+.modal.show{animation:fade .16s ease-out}
+.modal.show .card{animation:rise .2s ease-out}
+main section:not([hidden]){animation:fade .18s ease-out}
+@keyframes fade{from{opacity:0}}
+@keyframes rise{from{transform:translateY(10px)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+kbd{font:12px var(--font-num);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 6px;background:var(--raised)}
+</style>
+</head>
+<body>
+__ICONS__
+<div id="titlebar" hidden>
+  <img class="on-light" src="/brand/mark.svg" alt=""><img class="on-dark" src="/brand/mark-dark.svg" alt=""><b>CMS Sync</b><span class="muted" id="tbStatus"></span>
+  <span class="grow"></span>
+  <span id="tbSlot" style="display:flex;align-items:center;gap:10px"></span>
+  <button class="helpq" id="helpBtn" title="Help (F1)" aria-label="Help" onclick="openHelpAt()">?</button>
+  <div class="wbtns">
+    <button title="Minimise" aria-label="Minimise" onclick="pywebview.api.minimize()"><svg class="ic" aria-hidden="true"><use href="#i-minus"></use></svg></button>
+    <button title="Maximise / restore" aria-label="Maximise or restore" onclick="pywebview.api.toggle_maximize()"><svg class="ic" aria-hidden="true"><use href="#i-square"></use></svg></button>
+    <button class="close" title="Close to the tray" aria-label="Close to the tray" onclick="pywebview.api.close()"><svg class="ic" aria-hidden="true"><use href="#i-x"></use></svg></button>
+  </div>
+</div>
+<div id="shell">
+<aside id="side">
+  <div class="brand"><img class="on-light" src="/brand/mark.svg" alt=""><img class="on-dark" src="/brand/mark-dark.svg" alt=""><b>CMS <span class="sync">Sync</span></b></div>
+  <div id="semPick"></div>
+  <nav id="tabs"></nav>
+  <div class="foot" id="sideFoot"></div>
+</aside>
+<div id="content">
+<header>
+  <h1 id="pageTitle"></h1><div class="sub" id="hdrSub"></div>
+  <div class="grow"></div>
+  <div id="prog" style="display:none;align-items:center;gap:10px"><span class="muted" id="progStep"></span><div class="bar"><div id="progBar" style="width:0"></div></div><button class="btn small" id="cancelBtn" onclick="cancelBulk()" hidden>Cancel</button></div>
+  <button class="btn primary" id="checkBtn" onclick="checkNow()">Check now</button>
+</header>
+<main>
+  <div id="semBox"></div>
+  <div id="errBox"></div>
+  <div id="pageHelp"></div>
+  <section id="t-home"></section>
+  <section id="t-files" hidden><div id="filesMain"></div><aside id="prev" class="card" aria-label="Preview" hidden></aside></section>
+  <section id="t-search" hidden></section>
+  <section id="t-toolbox" hidden></section>
+  <section id="t-deadlines" hidden></section>
+  <section id="t-activity" hidden></section>
+  <section id="t-rules" hidden></section>
+  <section id="t-courses" hidden></section>
+  <section id="t-settings" hidden></section>
+  <section id="t-help" hidden></section>
+</main>
+</div></div>
+
+<div class="modal" id="renameModal"><div class="card">
+  <h2>Rename / move file</h2>
+  <p class="hint" id="rnTitle"></p>
+  <label class="row" style="display:block">File name (without extension)<input type="text" id="rnName"></label>
+  <label class="row" style="display:block">Subfolder inside the course folder (empty = course folder itself, e.g. <code>Lab</code> or <code>Project/Milestone 2</code>)<input type="text" id="rnFolder"></label>
+  <label class="row"><input type="checkbox" id="rnRemember" onchange="rnToggle()"> Remember this as a rule</label>
+  <div id="rnRuleBox" hidden style="margin-left:26px">
+    <label class="row"><input type="radio" name="rnMatch" value="exact" checked onchange="rnToggle()"> Only for this exact CMS title</label>
+    <label class="row"><input type="radio" name="rnMatch" value="contains" onchange="rnToggle()"> For every title in this course that contains: <input type="text" id="rnPattern" style="width:200px"></label>
+    <p class="hint" id="rnTip" hidden>Tip: with "contains", use pieces like <code>{title}</code>, <code>{n}</code> or <code>{topic}</code> in the name, otherwise every match gets the same name.</p>
+  </div>
+  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
+    <button class="btn" onclick="closeModal()">Cancel</button>
+    <button class="btn primary" id="rnSave" onclick="doRename()">Save</button>
+    <button class="btn primary" id="rnSaveDl" onclick="doRename(true)">Save and download</button>
+  </div>
+</div></div>
+
+<div class="modal" id="bulkModal"><div class="card">
+  <h2 id="bulkTitle"></h2>
+  <p class="hint" id="bulkText"></p>
+  <label class="row" id="bulkReviewRow" hidden><input type="checkbox" id="bulkReview" onchange="showBulk()"> <span id="bulkReviewText"></span></label>
+  <div style="display:flex;gap:8px;justify-content:flex-end">
+    <button class="btn" onclick="closeBulk()">Cancel</button>
+    <button class="btn primary" onclick="doBulk()">Download</button>
+  </div>
+</div></div>
+
+<div class="modal" id="bundleModal"><div class="card" style="width:min(640px,94vw)">
+  <h2 id="bnHead"></h2>
+  <div id="bnBody"></div>
+  <div id="bnBtns" style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"></div>
+</div></div>
+
+<div class="modal" id="exportModal"><div class="card">
+  <h2>Replace the older copy?</h2>
+  <p class="hint" id="exportText"></p>
+  <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" onclick="closeModals()">Cancel</button><button class="btn primary" id="exportYes" onclick="exportAgain()">Replace</button></div>
+</div></div>
+
+<div class="modal" id="dlModal"><div class="card">
+  <h2 id="dlHead"></h2>
+  <p class="hint" id="dlText" hidden></p>
+  <label class="row" style="display:block">Course<select id="dlCourse" style="width:100%"></select></label>
+  <label class="row" style="display:block"><span id="dlNameLabel"></span><input type="text" id="dlName" list="examNames" maxlength="120" onkeydown="if(event.key==='Enter')saveDeadline()"></label>
+  <datalist id="examNames"></datalist>
+  <div class="row"><label>Date <input type="date" id="dlDate"></label> <label>Time (optional) <input type="time" id="dlTime"></label></div>
+  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="btn" onclick="closeModals()">Cancel</button><button class="btn primary" onclick="saveDeadline()">Save</button></div>
+</div></div>
+
+<div class="modal" id="semModal"><div class="card">
+  <h2 id="semHead"></h2>
+  <div id="semBody"></div>
+  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="btn" id="semNo" onclick="closeModals()">Cancel</button><button class="btn primary" id="semYes" onclick="semGo()"></button></div>
+</div></div>
+
+<div class="modal" id="layModal"><div class="card" style="width:min(860px,94vw)">
+  <h2>Use this folder layout</h2>
+  <div id="layBody"></div>
+  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="btn" onclick="closeModals()">Cancel</button><button class="btn primary" id="layYes" onclick="layGo()"></button></div>
+</div></div>
+
+<div class="modal" id="restoreModal"><div class="card">
+  <h2>Restore this backup?</h2>
+  <div id="rsWhat"></div>
+  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="btn" onclick="closeModals()">Cancel</button><button class="btn primary" id="rsBtn" onclick="doRestore()">Restore and restart</button></div>
+</div></div>
+
+<div class="modal" id="helpModal"><div class="card">
+  <h2>Keyboard shortcuts</h2>
+  <table><tbody>
+    <tr><td><kbd>Ctrl</kbd> + <kbd>R</kbd></td><td>Check the CMS now</td></tr>
+    <tr><td><kbd>/</kbd></td><td>Find a file by its name</td></tr>
+    <tr><td><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>F</kbd></td><td>Search inside all files</td></tr>
+    <tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>Select a file</td></tr>
+    <tr><td><kbd>Enter</kbd></td><td>Open the selected file</td></tr>
+    <tr><td>Click or <kbd>Space</kbd></td><td>Preview the selected file</td></tr>
+    <tr><td><kbd>←</kbd> <kbd>→</kbd> or <kbd>PgUp</kbd> <kbd>PgDn</kbd></td><td>Previous / next page of the PDF</td></tr>
+    <tr><td><kbd>+</kbd> <kbd>−</kbd></td><td>Zoom the PDF</td></tr>
+    <tr><td><kbd>Ctrl</kbd> + <kbd>F</kbd></td><td>Search inside the PDF</td></tr>
+    <tr><td><kbd>Ctrl</kbd> + <kbd>Z</kbd> / <kbd>Y</kbd></td><td>Undo / redo your last note on the PDF</td></tr>
+    <tr><td><kbd>Esc</kbd></td><td>Stop writing, close a dialog or the preview, or clear the search</td></tr>
+    <tr><td><kbd>F1</kbd></td><td>Help</td></tr>
+    <tr><td><kbd>?</kbd></td><td>These shortcuts</td></tr>
+  </tbody></table>
+  <div style="display:flex;justify-content:flex-end;margin-top:12px"><button class="btn" onclick="closeModals()">Close</button></div>
+</div></div>
+
+<div class="modal" id="newsModal"><div class="card">
+  <h2 id="newsTitle"></h2>
+  <div id="newsBody"></div>
+  <div style="display:flex;justify-content:flex-end;margin-top:14px"><button class="btn primary" onclick="closeModals()">OK</button></div>
+</div></div>
+
+<div class="modal" id="setupModal" role="dialog" aria-modal="true" aria-labelledby="suHead"><div class="card">
+  <div class="suTop"><div id="suDots" role="img"></div><button class="xbtn" aria-label="Close" title="Close (Esc)" onclick="suClose()"><svg class="ic" aria-hidden="true"><use href="#i-x"></use></svg></button></div>
+  <h2 id="suHead"></h2><p id="suWhy" class="hint"></p>
+  <div id="suBody"></div>
+  <div id="suBtns"></div>
+</div></div>
+
+<div id="tour" role="dialog" aria-modal="true" aria-label="Tour" hidden><div id="tourBox"></div><div id="tourCard" class="card"></div></div>
+
+<div class="toast" id="toast"></div>
+
+<script src="/viewer.js"></script>
+<script src="/notes.js"></script>
+<script src="/deadlines.js"></script>
+<script src="/backup.js"></script>
+<script src="/semesters.js"></script>
+<script src="/layout.js"></script>
+<script src="/search.js"></script>
+<script src="/pairs.js"></script>
+<script src="/picker.js"></script>
+<script src="/bundle.js"></script>
+<script src="/toolbox.js"></script>
+<script src="/gaps.js"></script>
+<script src="/setup.js"></script>
+<script src="/help.js"></script>
+<script>
+const TOKEN = "__TOKEN__";
+let S = null, ITEMS = [], ACT = [], DL = [], tab = "home";
+let fCourse = "all", fStatus = "all", fSearch = "";
+let draftRules = null, preview = null, renameId = null;
+let picked = new Set(), bulkIds = [], bulkAsk = null;     // ticked waiting files (kept here: the table is redrawn often)
+let shownPickable = [];                   // rows on screen now that can be ticked, for "select all"
+let shownIds = [], sel = null;            // rows on screen, and the one chosen for Enter
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const clone = o => JSON.parse(JSON.stringify(o));
+
+const SEM = sessionStorage.sem || "";          // the semester this page shows; "": the active one (semesters.js)
+async function api(path, body){
+  const opt = {method: body === undefined ? "GET" : "POST", headers: {"X-Token": TOKEN, "X-Semester": SEM}};
+  if (body !== undefined){ opt.headers["Content-Type"] = "application/json"; opt.body = JSON.stringify(body); }
+  const r = await fetch("/api/" + path, opt);
+  let j = null; try { j = await r.json(); } catch(e) {}
+  if (r.status === 403 && j && j.error === "bad token"){
+    // this page belongs to an earlier run of the app (each launch has a new token)
+    showErr("CMS Sync was restarted since this page opened. Reload this page (F5) to continue.");
+    throw new Error("Reload this page (F5): CMS Sync was restarted");
+  }
+  if (!r.ok || (j && j.error)) throw new Error((j && (j.error || j.detail)) || `Something went wrong (${r.status}). The details are in the app's log.`);
+  return j;
+}
+function toast(m){ const t = $("#toast"); t.textContent = m; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(()=>t.classList.remove("show"), 3500); }
+function showErr(m){ $("#errBox").innerHTML = m ? `<div class="err">${esc(m)}</div>` : ""; }
+async function act(fn, ok){ try { const r = await fn(); if (ok) toast(ok); return r; } catch(e){ toast("⚠ " + e.message); throw e; } }
+
+// long paths wrap at "\\" and at spaces, not in the middle of a word
+const pathHtml = p => esc(p).replace(/[\\/]/g, "$&<wbr>");
+const icon = n => `<svg class="ic" aria-hidden="true"><use href="#i-${n}"></use></svg>`;
+const courseColor = key => S.courses[key]?.color || "var(--line)";
+const fileIcon = ext => ({".pdf":"file-text", ".pptx":"presentation", ".ppt":"presentation", ".docx":"file-type", ".doc":"file-type"}[(ext||"").toLowerCase()] || "file");
+const empty = (ic, title, text) => `<div class="empty">${icon(ic)}<b>${title}</b>${text}</div>`;
+function courseLabel(key){ const c = S.courses[key]; return c ? (c.folder || c.code) : key; }
+function ago(ts){ if(!ts) return "never"; const s = (Date.now()/1000 - ts); if (s<60) return "just now"; if (s<3600) return Math.round(s/60)+" min ago"; if (s<86400) return Math.round(s/3600)+" h ago"; return Math.round(s/86400)+" days ago"; }
+
+// ----------------------------------------------------------- status shown to the student
+function uiStatus(it){
+  const recent = it.changed_at && (Date.now()/1000 - it.changed_at) < (S.badge_days||7)*86400;
+  switch (it.status){
+    case "have":
+      if (recent && it.change === "new") return ["new", "New", "b-new"];
+      if (recent && it.change === "updated") return ["updated", "Updated", "b-updated"];
+      return ["have", "Have it", "b-have"];
+    case "pending_new":
+      // no rule understood the title: it would land in _Inbox, so it's for you to look at
+      if (/needs review|needs a value/.test(it.plan_reason || "")) return ["review", "Needs review", "b-review"];
+      return ["waiting", "Waiting to download", "b-wait"];
+    case "pending_update": return ["waiting", "Update waiting", "b-updwait"];
+    case "review": return ["review", "Needs review", "b-review"];
+    case "ignored": return ["ignored", "Ignored", "b-ignored"];
+    case "missing": return ["missing", "Missing from folder", "b-bad"];
+    case "error": return ["missing", "Error", "b-bad"];
+  }
+  return ["have", it.status, "b-have"];
+}
+const STATUS_FILTERS = [["all","All"],["new","New"],["updated","Updated"],["waiting","Waiting"],["review","Needs review"],["have","Have it"],["missing","Missing / errors"],["ignored","Ignored"],["unstudied","Not studied yet"],["annotated","Annotated"]];
+// the last two look at something else than the status, so a file can be in them and in another
+const inFilter = (i, k) => k === "all" || (k === "unstudied" ? !i.studied && i.status !== "ignored" : k === "annotated" ? i.notes > 0 : uiStatus(i)[0] === k);
+
+// ----------------------------------------------------------- loading
+async function load(){
+  S = await api("state");
+  [, ACT, DL] = await Promise.all([loadItems(), api("activity"), api("deadlines")]);
+  if (!draftRules) draftRules = clone(S.rules);
+  renderHeader(); render();
+  offerSetup();
+  if (S.whats_new && S.setup === "done" && !document.querySelector(".modal.show")) showNews(true);
+}
+// the first release has nothing "new": a short welcome instead of the whole list
+const WELCOME = ["Gets new course files from the CMS, names them and sorts them into your folders.", "Opens PDFs with highlights, notes and drawing, and a sheet next to its solution.", "Searches inside all your files and opens the right page.",
+  "Makes one PDF for an exam, and gets your files ready for an AI.", "Shows your deadlines, exam countdowns and what might be missing.", "Keeps backups of your notes, and can undo what it changed."];
+async function showNews(onlyNew){
+  const r = await api("changelog"), list = r.changes.filter(c => !onlyNew || r.unseen.includes(c.version));
+  if (!list.length) return;
+  const first = onlyNew && r.changes.length === 1;
+  $("#newsTitle").textContent = onlyNew ? `${first ? "Welcome to" : "What's new in"} CMS Sync ${r.version}` : "What's new";
+  $("#newsBody").innerHTML = first ? `<ul>${WELCOME.map(x => `<li>${x}</li>`).join("")}</ul><p class="hint">Press F1 any time for Help.</p>` : list.map(c => `${onlyNew && list.length === 1 ? "" : `<h3 class="newsver">${esc(c.version)}${c.name ? ": " + esc(c.name) : ""} <span class="muted">${esc(c.date)}</span></h3>`}`
+    + c.groups.map(g => `${g.title ? `<h4>${esc(g.title)}</h4>` : ""}<ul>${g.items.map(i => `<li>${esc(i)}</li>`).join("")}</ul>`).join("")).join("");
+  $("#newsModal").classList.add("show"); $("#newsBody").scrollTop = 0;
+}
+function renderHeader(){
+  const p = S.progress;
+  $("#pageTitle").textContent = NAV.find(n => n[0] === tab)[1];
+  $("#hdrSub").textContent = S.logged_in ? `last check ${ago(S.last_sync)}` : "not logged in";
+  $("#sideFoot").innerHTML = S.logged_in ? `<b>${esc(S.username)}</b><span class="path">${pathHtml(S.root_folder || "no folder chosen")}</span>` : "Not logged in";
+  $("#tbStatus").textContent = S.logged_in ? `last check ${ago(S.last_sync)}` : "not logged in";
+  $("#prog").style.display = p.running ? "flex" : "none";
+  $("#progStep").textContent = p.step || "";
+  $("#progBar").style.width = p.total ? (100*p.done/p.total)+"%" : "15%";
+  $("#checkBtn").disabled = p.running || !S.logged_in || !S.root_folder || locked() || S.folder_gone;
+  $("#checkBtn").hidden = locked();
+  const bulk = p.running && p.kind === "download";
+  $("#cancelBtn").hidden = !bulk;
+  if (!bulk){ $("#cancelBtn").disabled = false; $("#cancelBtn").textContent = "Cancel"; }
+  showErr(S.folder_gone ? "" : p.error);
+  renderSemesters(); suTick();
+}
+let wasRunning = false, greeted = "";
+async function poll(){
+  if ($("#removed")) return;           // CMS Sync was removed: only the last page is left
+  try {
+    if (!window.pywebview && document.hasFocus()) api("here", {}).catch(() => {});       // in a browser: you're here
+    const st = await api("state");
+    const running = st.progress.running;
+    const missed = !wasRunning && !running && (st.last_sync !== S.last_sync || st.since !== S.since);   // while this page slept
+    const folderNews = st.folder_gone !== S.folder_gone;
+    S = {...S, ...st};
+    if (folderNews && tab !== "settings") render();
+    if (tab === "home" && greeted !== JSON.stringify(st.greeting)) renderGreeting();
+    greeted = JSON.stringify(st.greeting);
+    if (wasRunning && !running){
+      [, ACT, DL] = await Promise.all([loadItems(), api("activity"), api("deadlines")]);
+      const sm = st.progress.summary;
+      if (sm) toast(st.progress.kind === "download"
+        ? `${sm.cancelled ? "Cancelled. " : ""}Downloaded ${sm.new + sm.updated} file${sm.new + sm.updated === 1 ? "" : "s"}${sm.errors ? `, ${sm.errors} failed` : ""}`
+        : `Check done: ${sm.new} new, ${sm.updated} updated, ${sm.review} need review`);
+      render();
+    } else if (running || missed) {
+      await loadItems(); if (missed) homeAll = false;
+      if (tab === "files" || tab === "home") render();
+    }
+    wasRunning = running; renderHeader();
+  } catch(e){}
+  setTimeout(poll, wasRunning ? 1200 : 5000);
+}
+async function checkNow(){ await act(()=>api("check", {}), "Checking the CMS…"); wasRunning = true; S.progress.running = true; renderHeader(); }
+
+// ----------------------------------------------------------- tabs
+function showTab(t){
+  if (t !== tab) finishNote(V);
+  if (t !== tab && t === "home") window.scrollTo(0, 0);       // the greeting is at the top
+  tab = t;
+  document.querySelectorAll("#tabs button").forEach(x => { const on = x.dataset.t === t; x.classList.toggle("on", on); on ? x.setAttribute("aria-current", "page") : x.removeAttribute("aria-current"); });
+  document.querySelectorAll("main section").forEach(s => s.hidden = s.id !== "t-"+tab);
+  if (S){ renderHeader(); render(); }
+  if (t === "search") $("#sqBox")?.focus({preventScroll: true});
+}
+function render(){
+  pageHelp();
+  if (!S.logged_in || !S.root_folder){ if (["files", "home", "search", "toolbox"].includes(tab)) { renderOnboarding(); return; } }
+  ({home:renderHome, files:renderFiles, search:renderSearch, toolbox:renderToolbox, deadlines:renderDeadlines, activity:renderActivity, rules:renderRules, courses:renderCourses, settings:renderSettings, help:renderHelp})[tab]();
+}
+
+function renderOnboarding(){
+  $(tab === "files" ? "#filesMain" : "#t-" + tab).innerHTML = `<div class="card"><h2>Welcome to CMS Sync 👋</h2>
+  <p class="hint">Three steps and the app takes care of the rest.</p>
+  <p><button class="btn primary" onclick="openSetup(false)">${["done", "welcome"].includes(S.setup) ? "Set up step by step" : "Continue the setup"}</button></p>
+  <p class="hint">Or do it yourself:</p>
+  <ol class="steps">
+    <li>${S.logged_in ? "✅" : "⬜"} <b>Log in</b> with your GUC username and password (Settings). Your password stays on this laptop, in Windows Credential Manager.</li>
+    <li>${S.root_folder ? "✅" : "⬜"} <b>Choose your main folder</b>, e.g. <code>D:\\Uni\\Semester 5</code>. Files you already have there are recognised, so nothing is downloaded twice.</li>
+    <li>⬜ Check the <b>Courses</b> page (folder names) and the <b>Rules</b> page (how files are named), then press <b>Check now</b>.</li>
+  </ol>
+  <button class="btn" onclick="showTab('settings')">Go to Settings</button></div>`;
+}
+
+// ----------------------------------------------------------- HOME
+const NAV = [["home","Home","house"],["files","Files","files"],["search","Search","search"],["toolbox","AI toolbox","sparkles"],["deadlines","Deadlines","calendar-clock"],["activity","Activity","history"],
+  ["rules","Rules","sliders-horizontal"],["courses","Courses","graduation-cap"],["settings","Settings","settings"], ["help","Help","circle-help"]];
+let homeAll = false;            // "Show all" pressed in the summary
+const plural = (n, one) => `<span class="num">${n}</span> ${one}${n === 1 ? "" : "s"}`;
+// files that appeared or changed since your last visit (no earlier visit known: since the badge days began)
+function newsSince(){
+  const t = S.since || Date.now()/1000 - (S.badge_days||7)*86400;
+  const fresh = i => i.first_seen > t && i.status !== "ignored" && !(i.status === "have" && i.change !== "new");
+  const changed = i => i.status === "pending_update" ? i.update_seen > t : i.status !== "ignored" && i.change === "updated" && i.changed_at > t;
+  const updated = ITEMS.filter(changed), added = ITEMS.filter(i => fresh(i) && !changed(i));
+  return {added, updated};
+}
+function renderHome(){
+  const {added, updated} = newsSince(), news = [...updated, ...added], few = homeAll ? news : news.slice(0, 6);
+  const title = S.since ? `Since you were last here <span class="muted">· ${ago(S.since)}</span>` : "New lately";
+  const keys = Object.keys(S.courses), off = S.folder_gone || S.progress.running || !S.logged_in ? "disabled" : "";
+  $("#t-home").innerHTML = `<div id="greet"></div><div class="card" id="newsCard"><h2>${title}</h2>
+    ${news.length ? `<p class="hint">${[added.length && plural(added.length, "new file"), updated.length && plural(updated.length, "updated file")].filter(Boolean).join(" · ")}</p>
+      <div class="news">${few.map(i => `<button onclick="showFile('${i.content_id}')">${icon(fileIcon(i.ext))}<span class="t">${esc(i.title)}</span>${courseTag(i.course_key)}${badge(i)}</button>`).join("")}</div>
+      ${news.length > 6 ? `<button class="link" onclick="homeAll=!homeAll;renderHome()">${homeAll ? "Show fewer" : `Show all ${news.length}`}</button>` : ""}`
+      : `<p class="hint" style="margin:0">${S.last_sync ? "No new or updated files." : "Press <b>Check now</b> to read your courses for the first time."}</p>`}</div>
+  ${nextStrip()}
+  ${keys.length ? `<div class="courses">${keys.map(k => {
+    const c = S.courses[k], n = {}; ITEMS.forEach(i => { if (i.course_key === k){ const s = uiStatus(i)[0]; n[s] = (n[s]||0)+1; } });
+    const parts = [["new","new"],["updated","updated"],["review","need review"],["waiting","waiting"],["missing","missing"]].filter(([s]) => n[s]).map(([s,l]) => `<span class="num">${n[s]}</span> ${s === "review" && n[s] === 1 ? "needs review" : l}`);
+    const mine = ITEMS.filter(i => i.course_key === k && i.status !== "ignored"), done = mine.filter(i => i.studied).length, again = mine.filter(recheck).length, exam = nextExam(k);
+    return `<div class="card course ${exam && daysTo(exam.due) <= 7 ? "examweek" : ""}" style="--c:${c.color}" onclick="openCourse('${k}')">
+      <button class="cname" onclick="event.stopPropagation();openCourse('${k}')">${esc(courseLabel(k))}</button>
+      ${c.name && c.name !== courseLabel(k) ? `<div class="muted full">${esc(c.name)}</div>` : ""}
+      <div class="counts">${parts.join(" · ") || `<span class="muted">Nothing new</span>`}</div>
+      ${exam ? `<div class="examline">${icon("graduation-cap")} ${esc(exam.title)} ${inDays(exam.due)}<button class="link" title="One PDF with everything up to this exam" onclick="event.stopPropagation();openBundle('${k}',${exam.id})">Make bundle</button></div>` : ""}
+      ${mine.length ? `<div class="studied"><div class="bar"><div style="width:${100*done/mine.length}%"></div></div><span class="muted"><span class="num">${done}/${mine.length}</span> studied</span></div>` : ""}
+      ${again ? `<div><span class="badge b-recheck" title="Updated since you studied"><span class="num">${again}</span> to re-check</span></div>` : ""}
+      ${gapsHome(k)}
+      <div class="cfoot"><span class="muted">${c.enabled === false ? "not checked" : "last check " + ago(S.last_sync)}</span><span class="grow"></span>
+        ${n.waiting && !locked() ? `<button class="btn small primary" ${off} onclick="event.stopPropagation();askBulk(false,'${k}')">Download <span class="num">${n.waiting}</span></button>` : ""}</div></div>`;
+  }).join("")}</div>` : `<div class="card">${empty("graduation-cap", "No courses yet", "Your courses appear here after you log in.")}</div>`}`;
+  renderGreeting();
+}
+function renderGreeting(){
+  const g = S.greeting, box = $("#greet"); if (!box) return;
+  box.innerHTML = g ? `${g.go ? `<button class="greet" onclick="greetGo()">${esc(g.main)}</button>` : `<div class="greet">${esc(g.main)}</div>`}${g.sub ? `<div class="greetsub">${esc(g.sub)}</div>` : ""}` : "";
+}
+function flash(el, block = "center"){ if (!el) return; el.scrollIntoView({block}); el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash"); }
+function greetGo(){               // to what the greeting is about
+  const go = S.greeting?.go; if (!go) return;
+  if (go.course) openCourse(go.course);
+  else if (go.file) showFile(go.file);
+  else if (go.deadline){ showTab("deadlines"); flash($(`#t-deadlines [data-dl="${go.deadline}"]`)); }
+  else { homeAll = true; renderHome(); flash($("#newsCard"), "start"); }
+}
+function openCourse(k){ fCourse = k; fStatus = "all"; fSearch = ""; showTab("files"); window.scrollTo(0, 0); }
+function showFile(id){
+  const i = ITEMS.find(x => x.content_id === id); if (!i) return;
+  fCourse = i.course_key; fStatus = "all"; fSearch = "";
+  if (closedWeeks.delete(fCourse + "|" + (i.week || ""))) saveWeeks();
+  closeSide(true); sideId = null; prevId = id; sel = id; showTab("files"); selectRow(id);
+}
+
+// ----------------------------------------------------------- FILES
+function renderFiles(){
+  const counts = {}; STATUS_FILTERS.forEach(([k]) => counts[k] = 0);
+  const inCourse = ITEMS.filter(i => fCourse === "all" || i.course_key === fCourse);
+  inCourse.forEach(i => { STATUS_FILTERS.forEach(([k]) => { if (inFilter(i, k)) counts[k]++; }); });
+  const q = fSearch.toLowerCase();
+  const rows = inCourse.filter(i => inFilter(i, fStatus) &&
+      (!q || (i.title+" "+(i.plan_name||"")+" "+(i.local_path||"")).toLowerCase().includes(q)));
+  const courseKeys = Object.keys(S.courses);
+  const totals = {}; ITEMS.forEach(i => { const k = uiStatus(i)[0]; totals[k] = (totals[k]||0)+1; });
+
+  $("#filesMain").innerHTML = `
+  <div class="stats">
+    ${[["new","New"],["updated","Updated"],["review","Needs review"],["waiting","Waiting"],["have","Have it"]]
+      .map(([k,l]) => `<div class="stat s-${k}" onclick="fStatus='${k}';renderFiles()"><b>${totals[k]||0}</b><span>${l}</span></div>`).join("")}
+  </div>
+  <div class="card">
+    <div class="chips">
+      <span class="chip ${fCourse==="all"?"on":""}" onclick="fCourse='all';renderFiles()">All courses</span>
+      ${courseKeys.map(k => `<span class="chip ${fCourse===k?"on":""}" onclick="fCourse='${k}';renderFiles()"><span class="dot" style="--c:${courseColor(k)}"></span>${esc(courseLabel(k))}</span>`).join("")}
+    </div>
+    <div class="chips">
+      ${STATUS_FILTERS.map(([k,l]) => `<span class="chip ${fStatus===k?"on":""}" onclick="fStatus='${k}';renderFiles()">${l}<span class="n">${counts[k]}</span></span>`).join("")}
+      <span class="grow"></span>
+      <input type="text" placeholder="Search…" style="width:220px;margin-left:auto" value="${esc(fSearch)}" oninput="fSearch=this.value;renderFilesTable()" id="searchBox">
+    </div>
+    <div class="tools"><div id="bulkBar" class="bulk"></div><span class="grow"></span><button class="btn small" onclick="openBundle(fCourse)">Make exam bundle…</button><button class="btn small" title="Give this material to an AI" onclick="openToolbox(fCourse)">${icon("sparkles")} AI toolbox</button><button class="link" onclick="allWeeks(false)">Open all weeks</button><button class="link" onclick="allWeeks(true)">Close all weeks</button></div>
+    ${fCourse === "all" ? "" : gapsFiles(fCourse)}
+    <div id="filesTable"></div>
+  </div>`;
+  renderFilesTable(rows);
+  refreshPreview();
+}
+// ----------------------------------------------------------- bulk download
+const isWaiting = i => uiStatus(i)[0] === "waiting";
+const toReview = i => i.status === "pending_new" && uiStatus(i)[0] === "review";     // not downloaded yet
+const isPickable = i => canGet(i) && (isWaiting(i) || toReview(i) || uiStatus(i)[0] === "missing");    // has a tick box
+const onLaptop = i => !!i.local_path && i.status !== "missing";
+const fmtSize = b => b >= 1073741824 ? (b/1073741824).toFixed(1) + " GB" : b >= 1048576 ? (b/1048576).toFixed(1) + " MB" : Math.max(1, Math.round(b/1024)) + " KB";
+function renderBulkBar(){
+  const bar = $("#bulkBar"); if (!bar) return;
+  const all = ITEMS.filter(i => (fCourse === "all" || i.course_key === fCourse) && isWaiting(i) && canGet(i));
+  const sel = ITEMS.filter(i => picked.has(i.content_id) && isPickable(i));
+  const rev = ITEMS.filter(i => (fCourse === "all" || i.course_key === fCourse) && toReview(i) && canGet(i));
+  const off = S.folder_gone || S.progress.running || !S.logged_in ? "disabled" : "";
+  bar.innerHTML = (all.length ? `<button class="btn primary" ${off} onclick="askBulk(false)">Download all waiting <span class="num">${all.length}</span></button>`
+    : rev.length ? `<button class="btn" ${off} onclick="askBulk(false)">Download files that need review <span class="num">${rev.length}</span></button>` : "")
+    + (sel.length ? `<button class="btn" ${off} onclick="askBulk(true)">Download selected <span class="num">${sel.length}</span></button><button class="link" onclick="picked.clear();renderFiles()">Clear ticks</button>` : "");
+}
+function pick(id, on){ on ? picked.add(id) : picked.delete(id); renderBulkBar(); markPickAll(); }
+function pickShown(on){ shownPickable.forEach(id => on ? picked.add(id) : picked.delete(id)); renderFilesTable(); }
+function markPickAll(){
+  const box = $("#pickAll"); if (!box) return;
+  const n = shownPickable.filter(id => picked.has(id)).length;
+  box.checked = n > 0 && n === shownPickable.length;
+  box.indeterminate = n > 0 && n < shownPickable.length;
+}
+function askBulk(selected, course = fCourse){
+  const files = ITEMS.filter(i => selected ? isPickable(i) && picked.has(i.content_id) : isWaiting(i) && canGet(i) && (course === "all" || i.course_key === course));
+  // "all waiting" can also take the files that need review, if you tick the box
+  bulkAsk = {files, selected, course, review: selected ? [] : ITEMS.filter(i => toReview(i) && canGet(i) && (course === "all" || i.course_key === course))};
+  const n = bulkAsk.review.length;
+  if (!files.length && !n) return;
+  // nothing is Waiting: you pressed "Download files that need review", so there's no box to tick
+  $("#bulkReview").checked = !files.length; $("#bulkReviewRow").hidden = !n || !files.length;
+  $("#bulkReviewText").innerHTML = `Also download <span class="num">${n}</span> file${n > 1 ? "s" : ""} that need${n > 1 ? "" : "s"} review (to <code>_Inbox</code>)`;
+  showBulk();
+  $("#bulkModal").classList.add("show");
+}
+function showBulk(){
+  const selected = bulkAsk.selected, files = $("#bulkReview").checked ? [...bulkAsk.files, ...bulkAsk.review] : bulkAsk.files;
+  bulkIds = files.map(i => i.content_id);
+  const known = files.filter(i => i.remote_size != null), unknown = files.length - known.length;
+  const size = known.reduce((n, i) => n + i.remote_size, 0);
+  const upd = files.filter(i => i.status === "pending_update").length;
+  const rev = files.filter(toReview).length, gone = files.filter(i => uiStatus(i)[0] === "missing").length;
+  const where = bulkAsk.course === "all" ? "all courses" : esc(courseLabel(bulkAsk.course));
+  $("#bulkTitle").innerHTML = `Download <span class="num">${files.length}</span> file${files.length > 1 ? "s" : ""}${known.length ? `, <span class="num">${fmtSize(size)}</span>` : ""}?`;
+  $("#bulkText").innerHTML = (selected ? "The files you ticked."
+        + (rev ? ` <b>${rev}</b> need${rev > 1 ? "" : "s"} review and go${rev > 1 ? "" : "es"} to <code>_Inbox</code>.` : "")
+        + (gone ? ` <b>${gone}</b> ${gone > 1 ? "are" : "is"} missing or failed before, and ${gone > 1 ? "are" : "is"} downloaded again.` : "")
+      : bulkAsk.files.length ? `Waiting files: ${where}.`
+      : `Files that need review: ${where}. They go to <code>_Inbox</code> and stay "Needs review" until you rename them or press Looks fine.`)
+    + (upd ? ` <b>${upd}</b> of them ${upd > 1 ? "are updates that replace your copies" : "is an update that replaces your copy"} (the old one is kept in <code>_Old versions</code>).` : "")
+    + (unknown ? ` The size of ${unknown} isn't known and isn't counted.` : "");
+}
+function closeBulk(){ $("#bulkModal").classList.remove("show"); }
+async function doBulk(){
+  closeBulk();
+  await act(()=>api("bulk", {ids: bulkIds, picked: bulkAsk.selected || $("#bulkReview").checked}));
+  picked.clear(); wasRunning = true; S.progress = {...S.progress, running: true, kind: "download", step: "Starting…"};
+  renderHeader(); render();
+}
+async function cancelBulk(){
+  $("#cancelBtn").disabled = true; $("#cancelBtn").textContent = "Cancelling…";
+  await act(()=>api("bulk/cancel", {}), "Stopping after the current file");
+}
+
+// ----------------------------------------------------------- CMS weeks
+// Most courses say "Week 10: Valves"; some say "Week: 2025-11-18" (the day the week starts).
+// Dated weeks are counted from that course's first one, so they sort next to the numbered ones.
+const weekDate = w => { const m = /^week:\s*(\d{4})-(\d{1,2})-(\d{1,2})/i.exec(w || ""); return m ? new Date(+m[1], m[2]-1, +m[3]) : null; };
+function firstWeeks(){
+  const first = {};
+  ITEMS.forEach(i => { const d = weekDate(i.week); if (d && !(first[i.course_key] <= d)) first[i.course_key] = d; });
+  return first;
+}
+function weekNo(i, first){
+  const d = weekDate(i.week);
+  if (d) return 1 + Math.round((d - first[i.course_key]) / (7*86400e3));
+  const m = /week\s*(\d+)/i.exec(i.week || "");
+  return m ? +m[1] : -1;
+}
+function weekLabel(w){
+  const d = weekDate(w);
+  return d ? "Week of " + d.toLocaleDateString([], {day:"numeric", month:"short", year:"numeric"}) : w || "No week";
+}
+// one course: the CMS's own weeks. All courses: week 10 of every course together. Newest week first.
+function weekGroups(rows){
+  const first = firstWeeks(), groups = new Map();
+  rows.forEach(i => {
+    const n = weekNo(i, first), key = fCourse === "all" ? String(n) : i.week || "";
+    if (!groups.has(key)) groups.set(key, {key: fCourse + "|" + key, n, date: +weekDate(i.week) || 0, rows: [], labels: new Set()});
+    const g = groups.get(key); g.rows.push(i); g.labels.add(weekLabel(i.week));
+  });
+  const out = [...groups.values()].sort((a, b) => b.n - a.n || b.date - a.date);
+  out.forEach(g => g.label = g.labels.size === 1 ? [...g.labels][0] : g.n < 0 ? "No week" : "Week " + g.n);
+  return out;
+}
+let closedWeeks = new Set(); try { closedWeeks = new Set(JSON.parse(localStorage.closedWeeks || "[]")); } catch(e) {}
+let shownGroups = [];
+const saveWeeks = () => { try { localStorage.closedWeeks = JSON.stringify([...closedWeeks]); } catch(e) {} };
+function toggleWeek(n){ const k = shownGroups[n].key; closedWeeks.has(k) ? closedWeeks.delete(k) : closedWeeks.add(k); saveWeeks(); renderFilesTable(); document.querySelector(`#filesTable [data-w="${n}"]`)?.focus(); }
+function allWeeks(close){ shownGroups.forEach(g => close ? closedWeeks.add(g.key) : closedWeeks.delete(g.key)); saveWeeks(); renderFilesTable(); }
+
+const relPath = i => i.local_path ? i.local_path.replace(S.root_folder || "", "").replace(/^[\\/]/, "")
+  : i.place || i.title;
+const courseTag = key => `<span class="ctag" style="--c:${courseColor(key)}">${esc(courseLabel(key))}</span>`;
+const badge = i => { const [, label, cls] = uiStatus(i); return `<span class="badge ${cls}">${label}</span>`; };
+const planReason = i => uiStatus(i)[0] === "review" ? i.plan_reason||"" : (i.plan_reason||"").replace(": needs review", "");
+// what you can do with a file: the same in its row and in the preview panel
+function fileButtons(i){
+  const k = uiStatus(i)[0], id = i.content_id, btns = [];
+  const b = (label, js, title) => btns.push(`<button class="link" ${title ? `title="${title}"` : ""} onclick="${js}">${label}</button>`);
+  if (i.local_path && k !== "missing"){ b("Open", `openFile('${id}')`); btns.push(`<button class="link icbtn" title="Show in folder" aria-label="Show in folder" onclick="openFile('${id}',true)">${icon("folder-open")}</button>`); }
+  if (locked()){ if (["waiting","missing"].includes(k) && canGet(i)) b("Download", `itemAct('${id}','download')`); return btns.join(" "); }
+  if (i.status === "review") b("Looks fine", `itemAct('${id}','accept')`, "Keep this name and mark it Have it");
+  if (["waiting","missing"].includes(k) || toReview(i)) b("Download", `itemAct('${id}','download')`);
+  if (k !== "ignored") b("Rename", `renameOpen('${id}')`);
+  k === "ignored" ? b("Un-ignore", `itemAct('${id}','unignore')`) : b("Ignore", `itemAct('${id}','ignore')`);
+  return btns.join(" ");
+}
+const recheck = i => i.studied && i.recheck && i.status !== "ignored";
+const studiedBtn = i => `<button class="tickbtn ${i.studied ? "on" : ""}" title="${i.recheck ? "Updated since you studied. Click to tick it again" : i.studied ? "Studied. Click to untick" : "Mark as studied"}" aria-label="Studied" aria-pressed="${!!i.studied}" onclick="setStudied('${i.content_id}')">${icon(i.studied ? "circle-check" : "circle")}</button>`;
+async function setStudied(id){
+  const i = ITEMS.find(x => x.content_id === id), on = !i.studied || !!i.recheck;      // updated since: the first click ticks it again
+  await act(() => api(`items/${id}/studied`, {on})); i.studied = on ? Date.now()/1000 : null; i.recheck = null; renderFiles();
+}
+function renderFilesTable(rows){
+  renderBulkBar();
+  if (!rows){ const q = fSearch.toLowerCase();
+    rows = ITEMS.filter(i => (fCourse==="all"||i.course_key===fCourse) && inFilter(i, fStatus) &&
+      (!q || (i.title+" "+(i.plan_name||"")+" "+(i.local_path||"")).toLowerCase().includes(q))); }
+  shownGroups = weekGroups(rows);
+  const isOpen = g => !!fSearch || !closedWeeks.has(g.key);          // a search looks inside closed weeks too
+  const shown = shownGroups.filter(isOpen).flatMap(g => g.rows);
+  shownIds = shown.map(i => i.content_id);
+  shownPickable = shown.filter(isPickable).map(i => i.content_id);
+  if (!rows.length){ $("#filesTable").innerHTML = emptyFiles(); return; }
+  const row = i => {
+    const where = `<span class="path${i.local_path ? "" : " muted"}">${i.local_path ? "" : "→ "}${pathHtml(relPath(i))}</span>`;
+    const tick = isPickable(i) ? `<input type="checkbox" class="pick" aria-label="Select" ${picked.has(i.content_id) ? "checked" : ""} onchange="pick('${i.content_id}',this.checked)">` : "";
+    return `<tr data-id="${i.content_id}" class="${sel === i.content_id ? "sel" : ""}"><td class="pickcol">${tick}</td><td>${badge(i)}</td>
+      <td><div class="ftitle"><span title="${esc((i.ext||"").slice(1).toUpperCase() || "File")}">${icon(fileIcon(i.ext))}</span><div>${esc(i.title)}${i.notes ? ` <span class="pen" title="${i.notes} note${i.notes > 1 ? "s" : ""} on it">${icon("pen-line")}</span>` : ""}${pairLink(i)}${recheck(i) ? ` <span class="badge b-recheck" title="Open it here or tick it again to clear this">Updated since you studied</span>` : ""}<div class="meta">${courseTag(i.course_key)} ${esc(i.category||"")}${weekDate(i.week) && fCourse === "all" ? " · " + esc(weekLabel(i.week)) : ""}${i.last_page > 1 && onLaptop(i) ? ` · <button class="link" onclick="openPreview('${i.content_id}')">Continue from page ${i.last_page}</button>` : ""}</div>${i.error ? `<div class="bad-line">${esc(i.error)}</div>` : ""}</div></div></td>
+      <td class="stcol">${i.status === "ignored" ? "" : studiedBtn(i)}</td>
+      <td class="xp">${where}<div class="meta">${esc(planReason(i))}</div></td>
+      <td class="xp">${[i.seen && `<span title="You opened it on the CMS">✓ CMS</span>`, i.seen_app && `<span title="You opened it in this app">✓ app</span>`].filter(Boolean).join("<br>") || `<span class="muted">not yet</span>`}</td>
+      <td class="xp">${fileButtons(i)}</td></tr>`;
+  };
+  $("#filesTable").innerHTML = `<table><thead><tr><th class="pickcol">${shownPickable.length ? `<input type="checkbox" id="pickAll" aria-label="Select all files shown that can be downloaded" title="Select all on this page" onchange="pickShown(this.checked)">` : ""}</th><th style="width:150px">Status</th><th>On the CMS</th><th class="stcol" title="Studied">${icon("circle-check")}</th><th class="xp">On your laptop</th><th class="xp" style="width:70px">Seen</th><th class="xp" style="width:210px"></th></tr></thead>
+  ${shownGroups.map((g, n) => { const w = g.rows.filter(isWaiting).length; return `<tbody><tr class="wk"><td colspan="7"><button data-w="${n}" aria-expanded="${isOpen(g)}" ${fSearch ? "disabled" : ""} onclick="toggleWeek(${n})">${icon("chevron-down")}<b>${esc(g.label)}</b><span class="num muted">${g.rows.length}</span>${w ? `<span class="muted">${w} waiting</span>` : ""}</button></td></tr>
+    ${isOpen(g) ? g.rows.map(row).join("") : ""}</tbody>`; }).join("")}</table>`;
+  markPickAll();
+}
+
+function emptyFiles(){
+  if (!ITEMS.length) return empty("inbox", "No files yet", "Press <b>Check now</b> and your course files are listed here.");
+  if (fSearch) return empty("search", "No matches", `Nothing is called “${esc(fSearch)}”. Press Esc to clear the search.`);
+  const m = {new:["inbox","Nothing new","Files downloaded recently show up here."],
+    updated:["refresh-cw","No updates","If a file is re-uploaded on the CMS, it shows up here."],
+    waiting:["party-popper","Nothing waiting","You're all caught up."],
+    review:["circle-check","Nothing to review","Every file has a name the rules understand."],
+    unstudied:["party-popper","All studied","Every file here is ticked as studied."],
+    annotated:["pen-line","No notes yet","Open a PDF and highlight, write or draw on it: it's listed here."],
+    missing:["circle-check","Nothing missing","All your files are where the app left them."]}[fStatus];
+  return m ? empty(...m) : empty("folder-open", "Nothing here", "Try another course or filter.");
+}
+async function itemAct(id, what){
+  const msg = {download: toReview(ITEMS.find(i => i.content_id === id)) ? "Downloaded to _Inbox. Rename it, or press Looks fine" : "Downloaded", accept:"Marked as Have it", ignore:"Ignored. It won't be downloaded", unignore:"No longer ignored"}[what];
+  await act(()=>api(`items/${id}/${what}`, {}), msg); await load();
+}
+async function openFile(id, reveal){ const i = ITEMS.find(x => x.content_id===id); await act(()=>api("open", {path:i.local_path, reveal:!!reveal})); }
+
+function renameOpen(id){
+  const i = ITEMS.find(x => x.content_id===id); renameId = id;
+  $("#rnTitle").textContent = `CMS title: "${i.title}" (${courseLabel(i.course_key)})`;
+  $("#rnName").value = i.override_name || i.plan_name || i.title;
+  $("#rnFolder").value = (S.layout.classic ? i.override_folder ?? i.plan_folder : i.override_folder || i.plan_folder) ?? "";
+  $("#rnRemember").checked = false; $("#rnPattern").value = i.title; rnToggle();
+  const dl = !onLaptop(i);              // not on the laptop yet: naming and downloading in one step
+  $("#rnSaveDl").hidden = !dl; $("#rnSaveDl").disabled = S.progress.running; $("#rnSave").classList.toggle("primary", !dl);
+  $("#renameModal").classList.add("show");
+}
+function rnToggle(){ $("#rnRuleBox").hidden = !$("#rnRemember").checked; $("#rnTip").hidden = document.querySelector("input[name=rnMatch]:checked").value !== "contains"; }
+function closeModal(){ $("#renameModal").classList.remove("show"); }
+async function doRename(download){
+  const match = document.querySelector("input[name=rnMatch]:checked").value;
+  await act(()=>api(`items/${renameId}/rename`, {name:$("#rnName").value, folder:$("#rnFolder").value,
+      remember:$("#rnRemember").checked, rule_match:match, rule_pattern: match==="contains" ? $("#rnPattern").value : ""}), "Saved");
+  closeModal(); draftRules = null;
+  try { if (download) await act(()=>api(`items/${renameId}/download`, {}), "Saved and downloaded"); }
+  finally { await load(); }
+}
+
+// ----------------------------------------------------------- ACTIVITY
+function renderActivity(){
+  const label = {reorg:"Files reorganized", batch:"Bulk download", restored:"Backup restored", relinked:"Folder renamed or moved", new_folder:"Different main folder", accepted:"Looks fine", found_moved:"Found moved file", downloaded:"Downloaded", replaced:"Replaced with newer version", moved:"Renamed / moved", ignored:"Ignored", unignored:"Un-ignored"};
+  const root = S.root_folder || "";
+  const short = p => p ? p.replace(root, "").replace(/^[\\/]/, "") : "";
+  $("#t-activity").innerHTML = `<div class="card"><h2>Activity</h2>
+  <p class="hint">Everything the app changed in your folder. <b>Undo</b> puts things back: undoing a download sends the file to the Recycle Bin and stops it being downloaded again, and undoing a replacement brings your old version back from <code>_Old versions</code>.</p>
+  <div style="display:flex;gap:8px;margin-bottom:10px"><button class="btn small" onclick="api('open',{special:'old'})">Open _Old versions</button><button class="btn small" onclick="api('open',{special:'inbox'})">Open _Inbox</button></div>
+  ${ACT.length ? `<table><thead><tr><th style="width:150px">When</th><th style="width:190px">What</th><th>File</th><th style="width:80px"></th></tr></thead><tbody>
+  ${ACT.map(a => `<tr style="${a.undone ? "opacity:.5" : ""}"><td class="num" style="white-space:nowrap">${new Date(a.ts*1000).toLocaleString([], {dateStyle:"short", timeStyle:"short"})}</td>
+    <td>${label[a.action]||a.action}${a.undone ? " <span class='muted'>(undone)</span>" : ""}</td>
+    <td><span class="path">${pathHtml(short(a.path) || a.detail)}</span>${a.old_path ? `<div class="meta">${a.action==="replaced"?"old copy":"was"}: <span class="path">${pathHtml(short(a.old_path))}</span></div>` : ""}${a.action === "reorg" ? `<div class="meta"><button class="link" onclick="reorgFiles(this,'${a.run_id}')">Show the files</button></div>` : ""}</td>
+    <td>${a.can_undo ? `<button class="btn small" onclick="undo(${a.id})">${a.action === "batch" ? "Undo whole batch" : a.action === "reorg" ? "Undo whole reorganization" : "Undo"}</button>` : ""}</td></tr>`).join("")}
+  </tbody></table>` : empty("inbox", "Nothing yet", "Downloads, updates and renames are listed here, each with Undo.")}</div>`;
+}
+async function undo(id){ const r = await act(()=>api(`undo/${id}`, {})); toast(r.note || "Undone"); await load(); }
+
+// ----------------------------------------------------------- RULES
+const TYPE_LABEL = {lecture:"Lectures", tutorial:"Tutorials", sheet:"Sheets", assignment:"Assignments", lab:"Labs", labmanual:"Lab manuals",
+  formula:"Formula sheets", milestone:"Project milestones", exam:"Quiz / midterm / final files", project:"Other project files"};
+function renderRules(){
+  const r = draftRules, codes = [...new Set(Object.values(S.courses).map(c => c.code))];
+  const ph = Object.entries(S.placeholders).map(([k,v]) => `<li><code>${esc(k)}</code> ${esc(v)}</li>`).join("");
+  const overrides = [];
+  Object.entries(r.course_overrides||{}).forEach(([code, types]) => Object.entries(types).forEach(([t, spec]) => overrides.push({code, t, spec})));
+  $("#t-rules").innerHTML = layoutCard() + `
+  <div class="card"><h2>How rules work</h2>
+    <p class="hint">For every CMS file the app works out its type (Lecture, Sheet…), its number, and whether it's a solution. Then it builds the name from your patterns. Order: <b>1.</b> your custom rules (top to bottom), <b>2.</b> ignored categories, <b>3.</b> per-course patterns, <b>4.</b> the patterns below. Changing rules affects files downloaded from now on. Files you already have keep their names.</p>
+    <div class="grid2"><ul style="margin:0;padding-left:18px;font-size:13px">${ph}</ul>
+    <div><b style="font-size:13px">Try a title</b>
+      <div style="display:flex;gap:6px;margin-top:6px"><select id="tryCourse" style="min-width:110px">${codes.map(c=>`<option>${esc(c)}</option>`).join("")}</select>
+      <input type="text" id="tryTitle" placeholder="e.g. Sheet 7(Solution) [Updated]" onkeydown="if(event.key==='Enter')tryTitle()"><button class="btn" onclick="tryTitle()">Test</button></div>
+      <div id="tryOut" class="path" style="margin-top:8px"></div></div></div>
+  </div>
+
+  <div class="card"><h2>Name patterns</h2><p class="hint">"Solution name" is used when the CMS title says Solution / Solutions / Sol. ${S.layout.classic ? "Leave the subfolder empty to save straight into the course folder." : "<b>The subfolders here aren't used</b> with your folder layout above."}</p>
+  <table class="rules"><thead><tr><th>Type</th><th>Normal name</th><th>Solution name</th><th>Subfolder</th></tr></thead><tbody>
+  ${S.types.map(t => { const s = r.types[t] || {}; return `<tr><td>${TYPE_LABEL[t]||t}</td>
+    <td><input type="text" value="${esc(s.name||"")}" onchange="draftRules.types['${t}'].name=this.value"></td>
+    <td><input type="text" value="${esc(s.solution||"")}" onchange="draftRules.types['${t}'].solution=this.value"></td>
+    <td><input type="text" value="${esc(s.folder||"")}" onchange="draftRules.types['${t}'].folder=this.value" style="min-width:90px"></td></tr>`; }).join("")}
+  </tbody></table></div>
+
+  <div class="card"><h2>Per-course patterns</h2><p class="hint">For a course that names things differently, e.g. a course where sheets are <code>Sheet {n} - {topic}</code>.</p>
+  <table class="rules"><thead><tr><th>Course</th><th>Type</th><th>Normal name</th><th>Solution name</th><th>Subfolder</th><th></th></tr></thead><tbody>
+  ${overrides.map((o,idx) => `<tr><td>${esc(o.code)}</td><td>${TYPE_LABEL[o.t]||o.t}</td>
+    <td><input type="text" value="${esc(o.spec.name||"")}" onchange="draftRules.course_overrides['${o.code}']['${o.t}'].name=this.value"></td>
+    <td><input type="text" value="${esc(o.spec.solution||"")}" onchange="draftRules.course_overrides['${o.code}']['${o.t}'].solution=this.value"></td>
+    <td><input type="text" value="${esc(o.spec.folder??"")}" onchange="draftRules.course_overrides['${o.code}']['${o.t}'].folder=this.value"></td>
+    <td><button class="link" onclick="delete draftRules.course_overrides['${o.code}']['${o.t}'];renderRules()">Remove</button></td></tr>`).join("")}
+  <tr><td><select id="ovCourse">${codes.map(c=>`<option>${esc(c)}</option>`).join("")}</select></td>
+    <td><select id="ovType">${S.types.map(t=>`<option value="${t}">${TYPE_LABEL[t]||t}</option>`).join("")}</select></td>
+    <td colspan="4"><button class="btn small" onclick="addOverride()">+ Add per-course pattern</button></td></tr>
+  </tbody></table></div>
+
+  <div class="card"><h2>Custom rules</h2><p class="hint">For anything special. The first matching rule wins. "contains" ignores capital letters. "regex" lets you capture parts as <code>{1}</code>, <code>{2}</code>.</p>
+  <table class="rules"><thead><tr><th>Course</th><th>If title…</th><th>…this</th><th>Then</th><th>Name</th><th>Subfolder</th><th></th></tr></thead><tbody>
+  ${(r.custom||[]).map((c,i) => `<tr>
+    <td><select onchange="draftRules.custom[${i}].course=this.value"><option value="*">All</option>${codes.map(x=>`<option ${c.course===x?"selected":""}>${esc(x)}</option>`).join("")}</select></td>
+    <td><select onchange="draftRules.custom[${i}].match=this.value">${["contains","exact","regex","category"].map(m=>`<option value="${m}" ${c.match===m?"selected":""}>${m==="category"?"category is":m==="exact"?"is exactly":m}</option>`).join("")}</select></td>
+    <td><input type="text" value="${esc(c.pattern)}" onchange="draftRules.custom[${i}].pattern=this.value"></td>
+    <td><select onchange="draftRules.custom[${i}].action=this.value;renderRules()"><option value="save" ${c.action!=="ignore"?"selected":""}>save as</option><option value="ignore" ${c.action==="ignore"?"selected":""}>don't download</option></select></td>
+    <td>${c.action==="ignore" ? "" : `<input type="text" value="${esc(c.name||"")}" placeholder="{title}" onchange="draftRules.custom[${i}].name=this.value;renderRules()">`}
+      ${c.action!=="ignore" && (c.name||"").includes("{seq") ? `<span class="muted" style="white-space:nowrap">start counting at <input type="number" min="0" value="${c.start ?? 1}" style="width:56px" onchange="draftRules.custom[${i}].start=+this.value"></span>` : ""}</td>
+    <td>${c.action==="ignore" ? "" : `<input type="text" value="${esc(c.folder||"")}" onchange="draftRules.custom[${i}].folder=this.value" style="min-width:80px">`}</td>
+    <td style="white-space:nowrap"><button class="link" onclick="moveRule(${i},-1)">↑</button><button class="link" onclick="moveRule(${i},1)">↓</button><button class="link" onclick="draftRules.custom.splice(${i},1);renderRules()">Remove</button></td></tr>`).join("")}
+  </tbody></table>
+  <button class="btn small" style="margin-top:8px" onclick="(draftRules.custom=draftRules.custom||[]).push({course:'*',match:'contains',pattern:'',action:'save',name:'{title}',folder:''});renderRules()">+ Add custom rule</button></div>
+
+  <div class="grid2">
+    <div class="card"><h2>Don't download these CMS categories</h2>
+      ${(S.categories.length ? S.categories : ["Lecture slides","Tutorial notes","Exercise","Assignment","Project","Supplementary notes","Other"]).map(c =>
+        `<label class="row"><input type="checkbox" ${(r.ignore_categories||[]).includes(c)?"checked":""} onchange="toggleCat('${esc(c)}',this.checked)"> ${esc(c)}</label>`).join("")}
+    </div>
+    <div class="card"><h2>Files no rule understands</h2>
+      <p class="hint">A title with no type word keeps its name and is sorted by its CMS category. This is for files where even the category is empty.</p>
+      <label class="row"><input type="radio" name="unk" ${r.unknown!=="cms_name"?"checked":""} onchange="draftRules.unknown='review'"> Put them in <code>_Inbox</code> and mark "Needs review" (recommended)</label>
+      <label class="row"><input type="radio" name="unk" ${r.unknown==="cms_name"?"checked":""} onchange="draftRules.unknown='cms_name'"> Save them in the course folder with the CMS's own name</label>
+    </div>
+  </div>
+
+  <div class="card" style="position:sticky;bottom:0">
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <button class="btn" onclick="runPreview()">Preview changes</button>
+      <button class="btn primary" onclick="saveRules()">Save rules</button>
+      <button class="btn" onclick="draftRules=clone(S.rules);preview=null;renderRules()">Discard edits</button>
+      <span class="grow"></span>
+      <button class="link" onclick="resetRules()">Reset everything to defaults</button>
+    </div>
+    <div id="previewBox">${preview ? previewHtml() : ""}</div>
+  </div>`;
+}
+function previewHtml(){
+  const ch = preview.filter(p => p.changed);
+  if (!ch.length) return `<p class="muted" style="margin-top:10px">No file names would change (${preview.length} files checked).</p>`;
+  const fmt = pl => pl.status==="ignore" ? "<i>don't download</i>" : esc((pl.status==="review"?"_Inbox/":"") + (pl.folder ? pl.folder+"/" : "") + pl.name);
+  return `<p style="margin:12px 0 6px"><b>${ch.length}</b> of ${preview.length} files would get a different name or folder:</p>
+  <div style="max-height:320px;overflow:auto"><table><tbody>${ch.map(p => `<tr class="changed"><td>${esc(p.course)}</td><td>${esc(p.title)}</td>
+  <td class="path">${fmt(p.before)}${esc(p.ext)}<span class="arrow">→</span><b>${fmt(p.after)}${esc(p.ext)}</b></td></tr>`).join("")}</tbody></table></div>`;
+}
+function addOverride(){
+  const c = $("#ovCourse").value, t = $("#ovType").value;
+  draftRules.course_overrides = draftRules.course_overrides || {};
+  draftRules.course_overrides[c] = draftRules.course_overrides[c] || {};
+  draftRules.course_overrides[c][t] = clone(draftRules.types[t] || {name:"{title}", solution:"{title}", folder:""});
+  renderRules();
+}
+function moveRule(i, d){ const a = draftRules.custom, j = i + d; if (j<0||j>=a.length) return; [a[i],a[j]] = [a[j],a[i]]; renderRules(); }
+function toggleCat(c, on){ const a = draftRules.ignore_categories = draftRules.ignore_categories || []; const i = a.indexOf(c); if (on && i<0) a.push(c); if (!on && i>=0) a.splice(i,1); }
+async function tryTitle(){
+  const r = await act(()=>api("rules/test", {title:$("#tryTitle").value, course:$("#tryCourse").value, rules:draftRules}));
+  $("#tryOut").innerHTML = r.status==="ignore" ? "won't be downloaded" : `${r.status==="review"?"_Inbox/ (needs review) ":""}${esc(r.folder?r.folder+"/":"")}<b>${esc(r.name)}</b>.pdf <span class="muted">(${esc(r.reason)})</span>`;
+}
+async function runPreview(){ preview = await act(()=>api("rules/preview", {rules:draftRules})); $("#previewBox").innerHTML = previewHtml(); }
+async function saveRules(){ await act(()=>api("rules", {rules:draftRules}), "Rules saved"); draftRules = null; preview = null; await load(); }
+async function resetRules(){ if (!confirm("Reset all naming rules to the defaults?")) return; await act(()=>api("rules", {reset:true}), "Rules reset"); draftRules = null; preview = null; await load(); }
+
+// ----------------------------------------------------------- COURSES
+let editFolder = new Set();     // course keys whose folder is being changed by hand
+function renderCourses(){
+  const keys = Object.keys(S.courses);
+  const manual = c => c.folder_mode === "manual";
+  $("#t-courses").innerHTML = `<div class="card"><h2>Your courses</h2>
+  <p class="hint">Found on the CMS for your account. Each course's <b>folder</b> (inside your main folder) is picked automatically: your existing folder for that course if there is one, otherwise a new folder named after the course. Folders are only created when a file is downloaded. <b>Auto</b> means new files download by themselves; while it's off they're listed as "Waiting".</p>
+  ${keys.length ? `<table><thead><tr><th>Code</th><th>Name</th><th>Folder</th><th style="width:70px">Colour</th><th style="width:80px">Check</th><th style="width:80px">Auto</th></tr></thead><tbody>
+  ${keys.map(k => { const c = S.courses[k]; return `<tr><td><b>${esc(c.code)}</b></td><td>${esc(c.name||"")}</td>
+    <td>${editFolder.has(k)
+      ? `<input type="text" value="${esc(c.folder||"")}" data-k="${k}" data-f="folder"> <a href="#" onclick="editFolder.delete('${k}');renderCourses();return false">Cancel</a>`
+      : `<b>${esc(c.folder||c.code)}</b> <a href="#" onclick="editFolder.add('${k}');renderCourses();return false">Change</a>
+         ${manual(c) ? ` · <a href="#" onclick="folderAuto('${k}');return false">Back to automatic</a>` : ""}`}
+      <div class="muted" style="font-size:12px">${esc(c.folder_reason || (manual(c) ? "You chose this folder" : ""))}</div></td>
+    <td><input type="color" value="${c.color}" data-k="${k}" data-f="color" aria-label="Colour for ${esc(c.code)}"></td>
+    <td><input type="checkbox" ${c.enabled!==false?"checked":""} data-k="${k}" data-f="enabled"></td>
+    <td><input type="checkbox" ${c.auto===true?"checked":""} data-k="${k}" data-f="auto"></td></tr>`; }).join("")}</tbody></table>` : `<p class="muted">Log in first to load your courses.</p>`}
+  <div style="display:flex;gap:8px;margin-top:12px"><button class="btn primary" onclick="saveCourses()">Save</button>
+  <button class="btn" onclick="refreshCourses()">Reload course list from CMS</button></div></div>
+  ${keys.length ? examsCard(keys) : ""}`;
+}
+async function saveCourses(){
+  const out = {};
+  document.querySelectorAll("#t-courses [data-k]").forEach(el => { (out[el.dataset.k] = out[el.dataset.k] || {})[el.dataset.f] = el.type==="checkbox" ? el.checked : el.value; });
+  await act(()=>api("courses", out), "Courses saved"); editFolder.clear(); await load();
+}
+async function folderAuto(k){ await act(()=>api("courses", {[k]: {folder_mode: "auto"}}), "Folder picked automatically"); editFolder.delete(k); await load(); }
+async function refreshCourses(){ toast("Reading your courses from the CMS…"); await act(()=>api("courses/refresh", {}), "Course list updated"); editFolder.clear(); await load(); }
+
+// ----------------------------------------------------------- SETTINGS
+function renderSettings(){
+  $("#t-settings").innerHTML = `<div class="grid2">
+  <div class="card"><h2>GUC login</h2>
+    ${S.logged_in ? `<p>Logged in as <b>${esc(S.username)}</b>.</p><button class="btn" onclick="logout()">Log out / switch account</button>` : `
+    <p class="hint">The same username and password as the CMS pop-up box. They're only sent to cms.guc.edu.eg, and the password is stored in Windows Credential Manager on this laptop.</p>
+    <label class="row" style="display:block">Username<input type="text" id="lgUser" value="${esc(S.username)}" autocomplete="username"></label>
+    <label class="row" style="display:block">Password<input type="password" id="lgPass" style="width:100%" autocomplete="current-password" onkeydown="if(event.key==='Enter')login()"></label>
+    <label class="row"><input type="checkbox" id="lgRemember" checked> Remember me (needed for daily checks)</label>
+    <button class="btn primary" onclick="login()" id="lgBtn">Log in</button>`}
+  </div>
+  ${S.root_folder ? `<div class="card"><h2>Main folder</h2>
+    <p class="hint">Where the course folders of ${esc(S.semester.name)} live.</p><p><b>${pathHtml(S.root_folder)}</b></p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" onclick="changeFolder('${S.semester.id}')">Change folder…</button>${locked() || S.folder_gone ? "" : `<button class="btn" onclick="rescan()">Re-scan my files</button>`}${S.folder_gone ? "" : `<button class="btn" onclick="api('open',{special:'root'})">Open</button>`}</div>
+  </div>` : `<div class="card"><h2>Main folder</h2>
+    <p class="hint">Where your course folders live, e.g. <code>D:\\Uni\\Semester 5</code>. Existing files are fingerprinted so they're recognised.</p>
+    <div style="display:flex;gap:6px"><input type="text" id="rootIn" value="${esc(S.root_folder)}" placeholder="D:\\Uni\\Semester 5"><button class="btn" onclick="browse()">Browse…</button></div>
+    <div style="display:flex;gap:8px;margin-top:10px"><button class="btn primary" onclick="saveRoot()">Save folder</button></div>
+  </div>`}
+  <div class="card"><h2>Automatic checks</h2>
+    <p class="hint">While CMS Sync is open (or in the tray) it can check the CMS by itself and tell you when something's new. It never runs two checks at once, and the very first check is always yours to start.</p>
+    <label class="row"><input type="checkbox" id="openChk" ${S.check_on_open!==false?"checked":""} onchange="saveOpenCheck()"> Check when the app opens</label>
+    <div class="row"><label class="switchrow"><input type="checkbox" class="switch" role="switch" ${S.auto_check?"checked":""} onchange="saveSetting({auto_check:this.checked}, this.checked ? 'Automatic checks on' : 'Automatic checks off')"> Check automatically while running</label>
+      <select aria-label="How often" ${S.auto_check?"":"disabled"} onchange="saveSetting({check_every_hours:+this.value}, 'Saved')">${S.check_hours.map(h => `<option value="${h}" ${h===S.check_every_hours?"selected":""}>every ${h} hour${h>1?"s":""}</option>`).join("")}</select></div>
+    <label class="row"><input type="checkbox" ${S.auto_checks_paused?"checked":""} onchange="saveSetting({auto_checks_paused:this.checked}, this.checked ? 'Automatic checks paused' : 'Automatic checks resumed')"> Pause automatic checks</label>
+    <label class="row"><input type="checkbox" ${S.notify_new?"checked":""} onchange="saveSetting({notify_new:this.checked}, 'Saved')"> Windows pop-up when new files arrive</label>
+    ${S.can_shortcut ? `<label class="row"><input type="checkbox" ${S.shortcuts.startup?"checked":""} onchange="saveSetting({start_with_windows:this.checked}, this.checked ? 'CMS Sync will start with Windows, quietly in the tray' : 'CMS Sync will no longer start with Windows')"> Start with Windows (quietly, in the tray)</label><p class="hint subhint">${START_NOTE}</p>` : ""}
+    ${S.can_schedule ? `<label class="row"><input type="checkbox" id="dEn" ${S.daily_enabled?"checked":""}> Check every day at <input type="time" id="dTime" value="${esc(S.daily_time)}"></label><p class="hint subhint">Also when the app is closed. For this it adds the task “CMS Sync daily check” to Windows Task Scheduler; untick it and save to take that away.</p>
+    <button class="btn primary" onclick="saveDaily()">Save</button>` : `<p class="muted">Available on Windows.</p>`}
+  </div>
+  ${backupCard()}
+  ${exportsCard()}
+  <div class="card" id="profileCard"><h2>Profile</h2><p class="hint">For the greeting at the top of Home.</p>
+    <label class="row">What should we call you? <input type="text" id="pfName" maxlength="40" placeholder="${esc(S.profile.auto)}" value="${esc(S.profile.name)}" style="width:180px"></label>
+    <p class="hint">Leave it empty to use the name from your CMS account.</p>
+    ${[["greet_days","Special days (new semester, Ramadan, Eid, weekend)"],["greet_streak","Study streak"],["greet_recap","Last week in one line, when the week starts"],["greet_tips","A short study tip when there's nothing else to say"]].map(([k, l]) =>
+      `<label class="row"><input type="checkbox" id="pf_${k}" ${S.profile[k] ? "checked" : ""}> ${l}</label>`).join("")}
+    <label class="row">Hijri date adjustment <select id="pfHijri">${[[-1,"−1 day (Ramadan and Eid a day later)"],[0,"0 (as in the calendar)"],[1,"+1 day (a day earlier)"]].map(([v, l]) =>
+      `<option value="${v}" ${S.profile.hijri_adjust === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+    <button class="btn" onclick="saveProfile()">Save</button></div>
+  <div class="card"><h2>Display</h2>
+    <div class="row"><label class="switchrow">${icon("moon")} Dark <input type="checkbox" class="switch" role="switch" aria-label="Light theme" ${S.theme==="light"?"checked":""} onchange="setTheme(this.checked ? 'light' : 'dark')"> ${icon("sun")} Light</label>
+      <span class="grow" style="flex:1"></span><button class="btn small" onclick="showHelp()">${icon("keyboard")} Keyboard shortcuts</button></div>
+    <label class="row">Keep "New" / "Updated" badges for <input type="number" id="bdays" min="1" max="60" value="${S.badge_days}" style="width:70px"> days</label>
+    <label class="row">Open in <select id="brw">${(S.browsers||[]).map(b => `<option value="${esc(b.id)}" ${b.id===S.browser?"selected":""}>${esc(b.label)}</option>`).join("")}</select></label>
+    <button class="btn" onclick="act(()=>api('settings',{badge_days:+$('#bdays').value, browser:$('#brw').value}),'Saved').then(load)">Save</button>
+  </div></div>
+  ${semestersCard()}
+  ${S.can_shortcut ? `<div class="card"><h2>Shortcuts</h2><p class="hint">Start CMS Sync like any other app. Each button puts one shortcut called “CMS Sync” on your desktop or in your Start menu. You can delete it like any other.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" onclick="makeShortcut('desktop')">${S.shortcuts.desktop ? "✓ Desktop shortcut (make again)" : "Create desktop shortcut"}</button>
+    <button class="btn" onclick="makeShortcut('startmenu')">${S.shortcuts.startmenu ? "✓ In the Start menu (make again)" : "Add to Start menu"}</button></div></div>` : ""}
+  <div class="card" id="aboutCard"><h2>About</h2><div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap">
+    <img class="on-light" src="/brand/logo-full.svg" alt="CMS Sync" width="150"><img class="on-dark" src="/brand/logo-full-dark.svg" alt="CMS Sync" width="150">
+    <div><p style="margin:0 0 10px">Version <b>${esc(S.version)}</b></p><button class="btn" onclick="showNews(false)">What's new</button>${locked() ? "" : ` <button class="btn" onclick="openSetup(true)">Run setup again</button>`}</div></div></div>
+  <div class="card"><h2>Quit</h2><p class="hint">${S.desktop_app ? "Closing the window keeps CMS Sync running in the tray (near the clock), so it can keep checking. Quit stops it completely." : "CMS Sync keeps running in the background while this page is open."} Daily Windows checks still run if they're turned on.</p><button class="btn" onclick="quitApp()">Quit CMS Sync</button></div>
+  <div class="card" id="removeCard"><h2>Remove CMS Sync</h2><p class="hint">Takes away what the app added to Windows: the start with Windows, the shortcuts, the daily task and your saved password. Your course files stay.</p><button class="btn" onclick="askRemove()">Remove CMS Sync from this PC…</button></div>
+  <div class="card"><h2>Privacy</h2><p class="hint" style="margin:0">CMS Sync runs only on this laptop. It talks to cms.guc.edu.eg and nothing else. There's no server, account or tracking. Your files and settings stay in your folder and in <code>%APPDATA%\\CMSSync</code>. Backups go where you choose; if that's a cloud folder, its provider gets them too, without your password.</p></div>`;
+}
+async function login(){
+  $("#lgBtn").disabled = true; $("#lgBtn").textContent = "Logging in…";
+  try { const r = await act(()=>api("login", {username:$("#lgUser").value, password:$("#lgPass").value, remember:$("#lgRemember").checked}));
+        toast(r.warning || `Logged in. Found ${r.courses} courses.${r.saved ? "" : " (Couldn't save the password; you'll need to log in each time.)"}`); await load(); }
+  finally { const b = $("#lgBtn"); if (b){ b.disabled = false; b.textContent = "Log in"; } }
+}
+async function quitApp(){ try { await api("quit", {}); } catch(e){} document.body.innerHTML = '<main><div class="card"><h2>CMS Sync has stopped.</h2><p class="hint">You can close this window. Open the app again to restart it.</p></div></main>'; }
+const START_NOTE = "Windows then opens CMS Sync when you sign in. For this it puts a shortcut in your Startup folder; untick it to take that away.";
+function askRemove(){
+  ask("Remove CMS Sync from this PC?", `<p>This takes away, if they're there:</p><ul><li>the “Start with Windows” entry</li><li>the desktop and Start menu shortcuts</li><li>the daily task in Windows Task Scheduler</li><li>your saved CMS password in Windows Credential Manager</li></ul>
+    <p>Your semester folders, downloaded files and backups are never touched.</p>
+    <label class="row"><input type="checkbox" id="rmData"> Also delete the app's data in <code>%APPDATA%\\CMSSync</code></label>
+    <p class="hint">That's your settings, notes on PDFs, studied ticks, deadlines and the search index, for every semester. It can't be undone. Without the tick they stay, for when you use CMS Sync again.</p>`,
+    async () => {
+      const data = $("#rmData").checked;
+      await saveOpenNotes();
+      const r = await api("uninstall", {sure: true, data});
+      document.body.innerHTML = `<main><div class="card" id="removed"><h2>${r.problems.length ? "CMS Sync is almost removed" : "CMS Sync is removed from Windows"}</h2>
+        ${r.gone.length ? `<p>Taken away:</p><ul>${r.gone.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : `<p>There was nothing to take away from Windows.</p>`}
+        ${r.problems.length ? `<p>This didn't work, please do it yourself:</p><ul>${r.problems.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
+        <p>${r.data ? "The app's data is deleted a few seconds after you close CMS Sync." : `The app's data is still in <code>${esc(r.data_folder)}</code>.`} Your course files are untouched.</p>
+        <p>${r.exe ? `<b>Last step:</b> close CMS Sync, wait a few seconds, then delete CMSSync.exe yourself. It's here:` : "You run CMS Sync from its source code. That folder stays as it is:"}<br><code>${esc(r.program)}</code></p>
+        <button class="btn primary" onclick="quitApp()">Close CMS Sync</button></div></main>`;
+      return true;
+    }, "Remove", true);
+}
+async function logout(){ await act(()=>api("logout", {}), "Logged out"); await load(); }
+async function browse(){ const r = await act(()=>api("browse-folder", {})); if (r.path) $("#rootIn").value = r.path; else if (r.error) toast(r.error); }
+async function saveRoot(){ toast("Saving folder and matching your course folders…"); await act(()=>api("settings", {root_folder:$("#rootIn").value}), "Folder saved"); await act(()=>api("rescan", {}), "Your existing files were scanned"); await load(); }
+async function rescan(){ const r = await act(()=>api("rescan", {})); await load(); toast(`Scanned. ${r.hashed} files fingerprinted${r.moved ? `, ${r.moved} moved file${r.moved === 1 ? "" : "s"} found` : ""}`); }
+async function saveOpenCheck(){ const on = $("#openChk").checked; await act(()=>api("settings", {check_on_open:on}), on ? "The app will check when it opens" : "The app won't check when it opens; press Check now when you want one"); await load(); }
+async function saveSetting(body, msg){ await act(()=>api("settings", body), msg); await load(); }
+async function setTheme(t){ document.documentElement.dataset.theme = t; await act(()=>api("settings", {theme:t})); S.theme = t; }
+async function saveProfile(){ const b = {display_name: $("#pfName").value, hijri_adjust: +$("#pfHijri").value}; document.querySelectorAll("[id^=pf_]").forEach(c => b[c.id.slice(3)] = c.checked); await saveSetting(b, "Saved"); }
+async function makeShortcut(where){ const r = await act(()=>api("shortcut", {where})); toast("Shortcut made: " + r.path); await load(); }
+async function saveDaily(){ const r = await act(()=>api("settings", {daily_enabled:$("#dEn").checked, daily_time:$("#dTime").value})); toast(r.warning || "Saved"); await load(); }
+
+// ----------------------------------------------------------- keyboard
+function selectRow(id){
+  sel = id;
+  document.querySelectorAll("#filesTable tr[data-id]").forEach(tr => tr.classList.toggle("sel", tr.dataset.id === id));
+  document.querySelector("#filesTable tr.sel")?.scrollIntoView({block:"nearest"});
+}
+document.addEventListener("click", e => {
+  const tr = e.target.closest("#filesTable tr[data-id]"); if (!tr) return;
+  selectRow(tr.dataset.id);
+  if (!e.target.closest("button, input, a")) openPreview(tr.dataset.id);
+});
+function showHelp(){ $("#helpModal").classList.add("show"); }
+function closeModals(){
+  if (S?.whats_new && $("#newsModal").classList.contains("show")){ S.whats_new = false; api("changelog/seen", {}).catch(() => {}); }     // read: don't show it by itself again
+  if (SU?.busy) return;
+  document.querySelectorAll(".modal.show").forEach(m => m.classList.remove("show")); suClosed();
+  if (tourNext){ tourNext = false; startTour(); }
+}
+document.addEventListener("keydown", e => {
+  const t = e.target, open = document.querySelector(".modal.show");
+  const typing = t.isContentEditable || t.matches("textarea, select, input:not([type=checkbox]):not([type=radio])");
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "r" && !e.shiftKey){
+    e.preventDefault();                                   // Check now, not "reload the page"
+    if (!e.repeat && !open && !$("#checkBtn").disabled) checkNow();
+  } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "f" && !open){
+    e.preventDefault(); setFull(false); showTab("search"); $("#sqBox")?.select();
+  } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f" && !open && V?.ready && tab === "files"){
+    e.preventDefault(); openFind();
+  } else if ((e.ctrlKey || e.metaKey) && /^[zy]$/i.test(e.key) && !open && !typing && V?.ready && tab === "files"){
+    e.preventDefault(); e.stopPropagation(); noteUndo(e.key.toLowerCase() === "y" || e.shiftKey);
+  } else if (e.key === "Escape"){
+    if (open) closeModals();
+    else if (!(typing && t.id === "searchBox") && viewerEscape()) return;
+    else if (fSearch){ fSearch = ""; t.blur(); if (tab === "files") renderFiles(); }
+    else if (typing) t.blur();
+  } else if (typing || open || e.ctrlKey || e.metaKey || e.altKey){
+    return;
+  } else if (viewerKey(e)){
+    e.preventDefault();
+  } else if (e.key === "/" && !isFull()){
+    e.preventDefault(); if (tab === "search"){ $("#sqBox")?.select(); return; }
+    if (tab !== "files") showTab("files"); $("#searchBox")?.focus();
+  } else if (e.key === "?"){
+    e.preventDefault(); showHelp();
+  } else if (tab === "files" && (e.key === "ArrowDown" || e.key === "ArrowUp") && shownIds.length && !isFull()){
+    e.preventDefault();
+    const i = shownIds.indexOf(sel), step = e.key === "ArrowDown" ? 1 : -1;
+    selectRow(shownIds[i < 0 ? 0 : Math.max(0, Math.min(shownIds.length - 1, i + step))]);
+    if (prevId){ clearTimeout(prevTimer); prevTimer = setTimeout(() => { if (prevId) openPreview(sel); }, 150); }
+  } else if (tab === "files" && e.key === " " && !isFull() && !t.closest("button, a, input, #pview") && shownIds.includes(sel)){
+    e.preventDefault(); prevId === sel ? closePreview() : openPreview(sel);
+  } else if (tab === "files" && e.key === "Enter" && !t.matches("button, a") && shownIds.includes(sel)){
+    e.preventDefault();
+    const it = ITEMS.find(i => i.content_id === sel);
+    it?.local_path && it.status !== "missing" ? openFile(sel) : toast("That file isn't on your laptop yet.");
+  }
+});
+
+// in the app window (not a browser): show our title bar, with progress and Check now in it
+function useTitleBar(){
+  if (!window.pywebview?.api?.toggle_maximize || !$("#titlebar").hidden) return;
+  $("#titlebar").hidden = false; document.body.classList.add("app");
+  $("#tbSlot").append($("#prog"), $("#checkBtn"));
+}
+window.addEventListener("pywebviewready", useTitleBar); useTitleBar();
+
+$("#tabs").innerHTML = NAV.map(([t, label, ic]) => `<button data-t="${t}" title="${label}" onclick="showTab('${t}')">${icon(ic)}<span>${label}</span></button>`).join("");
+showTab(tab);
+load().then(afterReload).then(poll).catch(e => showErr(e.message));
+</script>
+</body>
+</html>

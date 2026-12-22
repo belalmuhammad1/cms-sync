@@ -1,0 +1,11 @@
+* text=auto
+*.bat text eol=crlf
+# kept byte for byte
+*.svg -text
+*.htm -text
+cmssync/static/pdfjs/** -text
+*.bcmap binary
+*.png binary
+*.ico binary
+*.woff2 binary
+*.ttf binary

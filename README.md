@@ -1,0 +1,103 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="branding/icon-mark-dark-mode.svg">
+  <img src="branding/icon-mark.svg" alt="CMS Sync logo" width="110">
+</picture>
+
+# CMS Sync
+
+A free, unofficial Windows app that downloads, names and sorts your GUC course files.
+
+## Download
+
+### [⬇ Download CMS Sync for Windows](https://github.com/belalmuhammad1/cms-sync/releases/latest/download/CMSSync.zip)
+
+[![Latest release](https://img.shields.io/github/v/release/belalmuhammad1/cms-sync?label=latest%20release)](https://github.com/belalmuhammad1/cms-sync/releases/latest)
+
+Windows 10 or 11, 64-bit. No install needed: unzip and run CMSSync.exe.
+
+<sub>[Only the exe](https://github.com/belalmuhammad1/cms-sync/releases/latest/download/CMSSync.exe) · [All releases](https://github.com/belalmuhammad1/cms-sync/releases)</sub>
+
+Windows shows a warning? See [First start](#first-start).
+
+## Screenshots
+
+![Home: what's new, deadlines and courses](docs/home.png)
+
+| Read and annotate | A sheet next to its solution |
+|---|---|
+| ![A lecture with a highlight, a note and a pen mark](docs/annotate.png) | ![A sheet and its solution side by side](docs/side-by-side.png) |
+
+| Search inside all files | Open a result at its page |
+|---|---|
+| ![Results with the page and the sentence](docs/search.png) | ![The page of a result, with the words marked](docs/search-open.png) |
+
+![The list of files with a lecture open next to it](docs/files.png)
+
+*The pictures show a made-up demo semester, not real courses or a real account.*
+
+## What it does
+
+CMS Sync is for students of the German University in Cairo (GUC). It logs into the university's course website (the CMS) with your own account and keeps your course files on your laptop:
+
+- finds new and updated files, downloads them, and names and sorts them into your folders
+- opens PDFs with highlights, notes and drawing, and shows a sheet next to its solution
+- searches inside all your files, and makes one PDF for an exam
+- shows your deadlines and exams, and backs up your notes
+
+> **Unofficial student tool.** Not affiliated with, or endorsed by, the German University in Cairo (GUC).
+> It runs only on your own PC and uses your own CMS login. Your password stays in Windows Credential Manager and is only sent to `cms.guc.edu.eg`. There's no server and no tracking.
+
+## First start
+
+1. Right-click `CMSSync.zip` → **Extract All**, and put `CMSSync.exe` in a folder where it can stay.
+2. Double-click it. A short setup leads you through login, folder and courses. Nothing downloads until you say so.
+3. If Windows shows a warning: the app isn't signed yet, so Windows doesn't know it.
+   - *"Windows protected your PC"*: click **More info → Run anyway**, but only if you downloaded it from this page.
+   - No *Run anyway*? Then Smart App Control is on, and the app can't run on your PC until the signed version is out. Please don't turn Smart App Control off for it.
+
+Press `F1` in the app for Help. Everything in detail: [user guide](docs/user-guide.md). Don't want it any more? [How to remove CMS Sync](#how-to-remove-cms-sync).
+
+## Privacy
+
+This program will not transfer any information to other networked systems unless specifically requested by the user. It only connects to the GUC CMS address you log into (`cms.guc.edu.eg`), to check and download your own course files. Your password stays in Windows Credential Manager and is only sent to that address.
+
+- **What the app touches:** your CMS username and password, the course pages and files you can see on the CMS, and the main folder you choose. It keeps its settings, file list, notes and search index in `%APPDATA%\CMSSync`.
+- **Where it goes:** to `cms.guc.edu.eg` (login, course pages, downloads) and nowhere else. No account, no statistics, no update check. The dashboard is only reachable from your own PC.
+- **Parts from others:** The app's window is drawn by the **Microsoft Edge WebView2** runtime, which comes from Microsoft with Windows. It shows only the page on your own PC, but Microsoft's own [privacy statement](https://privacy.microsoft.com/privacystatement) applies to that component, as it does to Windows. If Microsoft Office is installed and you ask for it, Office converts files on your PC. The other parts are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md); none of them sends anything by itself.
+- **Your password** is kept in Windows Credential Manager. It's never in a file, a log or a backup.
+- **Backups** go to a folder you choose. If that's a cloud folder, its provider gets them too.
+
+A security problem? Please [report it privately](SECURITY.md).
+
+## How to remove CMS Sync
+
+1. In the app, open **Settings → Remove CMS Sync from this PC**. It takes away what the app added to Windows: the *Start with Windows* entry, the desktop and Start menu shortcuts, the daily task and the password in Windows Credential Manager. The app's data in `%APPDATA%\CMSSync` (settings, notes, ticks, search index) is deleted only if you tick that.
+2. Close CMS Sync and delete `CMSSync.exe`.
+
+Your semester folders, downloaded files and backups are never touched.
+
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+*Status: planned. The current release isn't signed yet.*
+
+| Role | Person |
+|---|---|
+| Authors / committers | [Belal Muhammad](https://github.com/belalmuhammad1) |
+| Reviewers | [Belal Muhammad](https://github.com/belalmuhammad1) |
+| Approvers | [Belal Muhammad](https://github.com/belalmuhammad1) |
+
+What is signed and how releases are built: [CODE_SIGNING.md](CODE_SIGNING.md). What the app does with your data: [Privacy](#privacy).
+
+## Licence
+
+CMS Sync is free software under the [GNU General Public License](LICENSE), version 3 or later, without any warranty. See [NOTICE](NOTICE). The source is in this repository: <https://github.com/belalmuhammad1/cms-sync>. Parts made by others: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+## Building from source
+
+- **Run it:** install Python 3.10 or newer from python.org (tick *Add to PATH*), download this repository, and double-click `run_from_source.bat`. This also works with Smart App Control on.
+- **Build the exe:** double-click `build.bat`. It makes `dist\CMSSync.exe` and the release zip `dist\CMSSync.zip`.
+- **Tests and code:** see the [developer notes](docs/developer-notes.md).
+
+Bugs, ideas and changes are welcome: [CONTRIBUTING.md](CONTRIBUTING.md).

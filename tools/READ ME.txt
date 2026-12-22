@@ -1,0 +1,31 @@
+CMS Sync 1.0.0
+Downloads your GUC CMS course files, names them and sorts them into your folders.
+An unofficial student tool. It isn't made or approved by the GUC.
+
+START
+1. Right-click CMSSync.zip > Extract All. Put CMSSync.exe in a folder where it can stay, like Documents\CMS Sync.
+   Shortcuts point to wherever it is.
+2. Double-click CMSSync.exe. A short setup leads you through the rest. You log in with your own GUC username and
+   password. The password stays in Windows Credential Manager on your PC and is only sent to the CMS.
+3. Nothing downloads until you press Download, or turn on Auto for a course.
+4. Press F1 in the app for Help.
+
+Closing the window keeps the app running near the clock. To stop it, right-click its icon there and choose Quit.
+
+HOW TO REMOVE CMS SYNC
+1. In the app: Settings > Remove CMS Sync from this PC. It takes away the start with Windows, the shortcuts, the daily
+   task and your saved password. Tick the box there if the app's data (notes, ticks, settings) should go too.
+2. Close CMS Sync and delete CMSSync.exe. Your course files stay where they are.
+
+IF WINDOWS BLOCKS IT
+The app isn't signed yet, so Windows doesn't know it.
+- "Windows protected your PC" (SmartScreen): click "More info", then "Run anyway". Only do this if you got the
+  file from someone you trust.
+- No "Run anyway" (Smart App Control is on): it won't run on your PC until the signed version is released.
+  Don't turn Smart App Control off for it.
+
+Needs Windows 10 or 11 (64-bit).
+
+CMS Sync is free software under the GNU GPL, version 3 or later: see LICENSE, NOTICE and THIRD_PARTY_NOTICES.md
+(they open in Notepad).
+Source code: https://github.com/belalmuhammad1/cms-sync
