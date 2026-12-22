@@ -1,4 +1,4 @@
-<!-- Copy this into the release. Fill in {VERSION}, {CHANGES}, {SIGNED}, {EXE_SHA256}, {ZIP_SHA256} and {RUN_URL}. -->
+<!-- Copy this into the release. Fill in {VERSION}, {CHANGES}, {SIGNED}, {EXE_SHA256}, {ZIP_SHA256}, {RUN_URL} and {VIRUSTOTAL_URL}. -->
 **Download CMSSync.zip below under Assets.** The "Source code" files are only for developers and don't contain the app.
 
 CMS Sync {VERSION}, an unofficial app for GUC students. It logs into the GUC CMS with your own account, downloads your course files, and names and sorts them into your folders. You can read, annotate and search them, and see your deadlines.
@@ -24,10 +24,13 @@ To remove it: Settings → *Remove CMS Sync from this PC*, then delete the exe.
 
 No *Run anyway*? Then Smart App Control is on. It blocks the app until the signed version is out. Please don't turn it off for this app.
 
+**Antivirus warning?** Some antivirus programs, including Microsoft Defender, may wrongly flag CMS Sync because it's new and unsigned. It's been reported as a false positive.
+
 ## Why it's safe to run
 - **Open source:** anyone can [read the code](https://github.com/belalmuhammad1/cms-sync/tree/v{VERSION}).
 - **Built in the open:** GitHub Actions built these files from exactly that code: [see the build]({RUN_URL}).
 - **You can check your download:** compare it with the SHA-256 checksums below. In PowerShell: `Get-FileHash CMSSync.zip`
+- **VirusTotal scan:** [see the result]({VIRUSTOTAL_URL}).
 - **Your password** stays in Windows Credential Manager and is only sent to the GUC CMS.
 - **Your data:** the app sends nothing anywhere else.
 

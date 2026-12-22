@@ -80,12 +80,31 @@ python tests/e2e_greeting.py       (the greeting on Home, streak, Ramadan and Ei
 python tests/e2e_study.py          (notes, export, studied, deadlines, no server needed)
 ```
 
-## False virus alarms
-Apps made with PyInstaller are sometimes marked "suspicious" by a few small antivirus engines on VirusTotal. The unpacking part at the start of the exe is the same in every PyInstaller app, also in the bad ones, so some engines guess. One or two such results with vague names ("Generic", "AI", "ML") are usually a false alarm. Several results, or one from a big engine such as Microsoft Defender, need a real look before anyone is told it's fine.
+## False positives
+Apps made with PyInstaller are sometimes marked "suspicious" by a few antivirus engines. The program that unpacks and starts the exe (the bootloader) is the same in every PyInstaller app, also in the bad ones, so some engines guess. Vague names ("Generic", "AI", "ML", "!ml") are typical for a guess.
 
+### What was flagged
+
+| Version | Engine | Result | Reported | Outcome |
+|---|---|---|---|---|
+| 1.0.0 | Microsoft | `Trojan:Win32/Wacatac.B!ml` (`!ml`: a guess by machine learning) | to Microsoft by the maintainer, December 2026 | waiting |
+| 1.0.0 | Bkav | `W32.Malware` | not yet | |
+| 1.0.0 | SecureAge | `Malicious` | not yet | |
+
+Version 1.0.0: 3 of 66 engines, 22 December 2026, [VirusTotal](https://www.virustotal.com/gui/file/45c67ae83306cbe05ca157f44c83568fb4d2aa1858d54a244c9013f4bbc3a636).
+
+What was checked before calling 1.0.0 a false positive (22 December 2026):
+- The released exe has the same SHA-256 as in the log of its build on GitHub.
+- All 61 program files (`.exe`, `.dll`, `.pyd`) inside are identical to those in the official packages, whose SHA-256s are in `requirements-lock.txt`, and in python.org's Python 3.12.10.
+- Its bootloader has the same code as the one PyInstaller 6.22.3 publishes. UPX isn't used.
+- Microsoft Defender on a PC (signatures 1.467.123.0) found nothing in the file.
+
+### When a version is flagged
 1. Compare the file's SHA-256 with the one in the release and in the build's log. If they differ, it isn't our file.
-2. Report the false alarm to the antivirus maker, with the VirusTotal link, the release link and the source link. Microsoft Defender: <https://www.microsoft.com/wdsi/filesubmission> (choose *Software developer*). For others: VirusTotal's [list of contacts](https://docs.virustotal.com/docs/false-positive-contacts).
-3. Scan again a few days later (*Reanalyze* on VirusTotal). Each new version is a new file, so it may need reporting again.
+2. Look before you call it false, above all when it's a big engine such as Microsoft or when there are several: repeat the checks above.
+3. Report it to the antivirus maker, with the VirusTotal link, the release link and the source link. Microsoft: <https://www.microsoft.com/wdsi/filesubmission> (choose *Software developer*). Others: VirusTotal's [list of contacts](https://docs.virustotal.com/docs/false-positive-contacts).
+4. Write it in the table: engine, version, where and when it was reported, and the outcome.
+5. Scan again a few days later (*Reanalyze* on VirusTotal). Each new version is a new file, so it may need reporting again.
 
 ## How it detects things
 * Each CMS file has a permanent ID (`data-contentid`) and an upload timestamp inside its link. A changed timestamp means it was re-uploaded. The new file is downloaded and its SHA-256 fingerprint compared, and only if the content really differs is your copy replaced. (Re-uploads with identical content are ignored.)
