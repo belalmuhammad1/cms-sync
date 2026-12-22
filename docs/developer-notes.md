@@ -80,6 +80,13 @@ python tests/e2e_greeting.py       (the greeting on Home, streak, Ramadan and Ei
 python tests/e2e_study.py          (notes, export, studied, deadlines, no server needed)
 ```
 
+## False virus alarms
+Apps made with PyInstaller are sometimes marked "suspicious" by a few small antivirus engines on VirusTotal. The unpacking part at the start of the exe is the same in every PyInstaller app, also in the bad ones, so some engines guess. One or two such results with vague names ("Generic", "AI", "ML") are usually a false alarm. Several results, or one from a big engine such as Microsoft Defender, need a real look before anyone is told it's fine.
+
+1. Compare the file's SHA-256 with the one in the release and in the build's log. If they differ, it isn't our file.
+2. Report the false alarm to the antivirus maker, with the VirusTotal link, the release link and the source link. Microsoft Defender: <https://www.microsoft.com/wdsi/filesubmission> (choose *Software developer*). For others: VirusTotal's [list of contacts](https://docs.virustotal.com/docs/false-positive-contacts).
+3. Scan again a few days later (*Reanalyze* on VirusTotal). Each new version is a new file, so it may need reporting again.
+
 ## How it detects things
 * Each CMS file has a permanent ID (`data-contentid`) and an upload timestamp inside its link. A changed timestamp means it was re-uploaded. The new file is downloaded and its SHA-256 fingerprint compared, and only if the content really differs is your copy replaced. (Re-uploads with identical content are ignored.)
 * First run: a CMS file counts as "Have it" if a file with the planned name and the same size exists, or exactly one file in that course folder has the same size and type. Otherwise it's downloaded, and if the content turns out identical to a file you have under another name, the duplicate is dropped.

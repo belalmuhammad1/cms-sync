@@ -17,7 +17,7 @@ Windows 10 or 11, 64-bit. No install needed: unzip and run CMSSync.exe.
 
 <sub>[Only the exe](https://github.com/belalmuhammad1/cms-sync/releases/latest/download/CMSSync.exe) · [All releases](https://github.com/belalmuhammad1/cms-sync/releases)</sub>
 
-Windows shows a warning? See [First start](#first-start).
+Windows shows a warning? See [If Windows shows a warning](#if-windows-shows-a-warning) and [Why it's safe to run](#why-its-safe-to-run).
 
 ## Screenshots
 
@@ -51,15 +51,33 @@ CMS Sync is for students of the German University in Cairo (GUC). It logs into t
 
 1. Right-click `CMSSync.zip` → **Extract All**, and put `CMSSync.exe` in a folder where it can stay.
 2. Double-click it. A short setup leads you through login, folder and courses. Nothing downloads until you say so.
-3. If Windows shows a warning: the app isn't signed yet, so Windows doesn't know it.
-   - *"Windows protected your PC"*: click **More info → Run anyway**, but only if you downloaded it from this page.
-   - No *Run anyway*? Then Smart App Control is on, and the app can't run on your PC until the signed version is out. Please don't turn Smart App Control off for it.
 
 Press `F1` in the app for Help. Everything in detail: [user guide](docs/user-guide.md). Don't want it any more? [How to remove CMS Sync](#how-to-remove-cms-sync).
 
+### If Windows shows a warning
+
+The app isn't signed yet, so Windows doesn't know who made it. If you downloaded it from this page:
+
+1. On *"Windows protected your PC"*, click **More info**.
+2. Click **Run anyway**. You only need to do this once for each version.
+
+<!-- SCREENSHOT SPOT: a real picture of the "Windows protected your PC" window goes here, taken on a friend's PC, without personal data.
+     Save it as docs/smartscreen.png and replace this comment with:
+     ![The Windows warning, with More info and Run anyway](docs/smartscreen.png) -->
+
+**No *Run anyway*?** Then Smart App Control is on. It blocks the app until the signed version is out. Please don't turn it off for this app.
+
+### Why it's safe to run
+
+- **Open source:** anyone can read all of the code, right here.
+- **Built in the open:** GitHub Actions builds the app from the code in this repository, not someone's own PC. Each [release](https://github.com/belalmuhammad1/cms-sync/releases) links to its build, and you can see [all builds](https://github.com/belalmuhammad1/cms-sync/actions/workflows/build.yml).
+- **You can check your download:** each release lists SHA-256 checksums. In PowerShell, run `Get-FileHash CMSSync.zip` in the folder with your download and compare.
+- **Your password** stays in Windows Credential Manager and is only sent to the GUC CMS.
+- **Your data:** the app sends nothing anywhere else. See [Privacy](#privacy).
+
 ## Privacy
 
-This program will not transfer any information to other networked systems unless specifically requested by the user. It only connects to the GUC CMS address you log into (`cms.guc.edu.eg`), to check and download your own course files. Your password stays in Windows Credential Manager and is only sent to that address.
+This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. It only connects to the GUC CMS address you log into (`cms.guc.edu.eg`), to check and download your own course files. Your password stays in Windows Credential Manager and is only sent to that address.
 
 - **What the app touches:** your CMS username and password, the course pages and files you can see on the CMS, and the main folder you choose. It keeps its settings, file list, notes and search index in `%APPDATA%\CMSSync`.
 - **Where it goes:** to `cms.guc.edu.eg` (login, course pages, downloads) and nowhere else. No account, no statistics, no update check. The dashboard is only reachable from your own PC.

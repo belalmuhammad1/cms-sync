@@ -34,7 +34,7 @@ Signing isn't connected yet, so version 1.0.0 isn't signed. Its files come from 
 
 ## Privacy
 
-This program will not transfer any information to other networked systems unless specifically requested by the user.
+This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.
 It only connects to the GUC CMS address you log into (`cms.guc.edu.eg`), to check and download your own course files. Your password stays in Windows Credential Manager and is only sent to that address.
 
 The app's window is drawn by the **Microsoft Edge WebView2** runtime, which comes from Microsoft with Windows. It shows only the page on your own PC, but Microsoft's own [privacy statement](https://privacy.microsoft.com/privacystatement) applies to that component, as it does to Windows. If Microsoft Office is installed and you ask for it, Office converts files on your PC. The other parts are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md); none of them sends anything by itself.

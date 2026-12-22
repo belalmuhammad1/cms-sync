@@ -11,11 +11,26 @@ To remove it: Settings → *Remove CMS Sync from this PC*, then delete the exe.
 ## Signature
 {SIGNED}
 
+<!-- Leave out this section once releases are signed. -->
+## If Windows shows a warning
+1. On *"Windows protected your PC"*, click **More info**.
+2. Click **Run anyway**. You only need to do this once for each version.
+
+<!-- SCREENSHOT SPOT: docs/smartscreen.png, a real picture from a friend's PC, without personal data. -->
+No *Run anyway*? Then Smart App Control is on. It blocks the app until the signed version is out. Please don't turn it off for this app.
+
+## Why it's safe to run
+- **Open source:** anyone can [read the code](https://github.com/belalmuhammad1/cms-sync/tree/v{VERSION}).
+- **Built in the open:** GitHub Actions built these files from exactly that code: [see the build]({RUN_URL}).
+- **You can check your download:** compare it with the SHA-256 checksums below. In PowerShell: `Get-FileHash CMSSync.zip`
+- **Your password** stays in Windows Credential Manager and is only sent to the GUC CMS.
+- **Your data:** the app sends nothing anywhere else.
+
 ## Code signing policy
 Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org).
 Roles, build and privacy: [Code signing policy](https://github.com/belalmuhammad1/cms-sync/blob/main/CODE_SIGNING.md).
 
-This program will not transfer any information to other networked systems unless specifically requested by the user.
+This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.
 
 ## SHA-256
 ```
