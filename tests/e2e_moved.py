@@ -103,6 +103,8 @@ check("never -> off, 6", _migrate({"check_every_hours": 0}) == {"check_every_hou
 check("an unlisted interval becomes 6", _migrate({"check_every_hours": 5})["check_every_hours"] == 6)
 check("a switched-off setting stays off",
       _migrate({"auto_check": False, "check_every_hours": 12}) == {"auto_check": False, "check_every_hours": 12})
+check("1.0.1's AI stays; none chosen is never an empty one", _migrate({"ai": "claude", "check_every_hours": 6, "auto_check": True})["ai_chosen"] is True
+      and (lambda d: (d["ai"], d["ai_chosen"]))(_migrate({"ai": "", "check_every_hours": 6, "auto_check": True})) == ("gemini_free", False))
 check("fresh install: on, every 6 h", s["auto_check"] is True and s["check_every_hours"] == 6)
 
 db.conn.close()

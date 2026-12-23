@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Semesters: the switcher in the sidebar, the banners at the top (new semester, folder not found, archive),
+// Semesters: the switcher in the menu, the banners at the top (new semester, folder not found, archive),
 // and Settings -> Semesters. The page shows one semester at a time (SEM, "" = the active one): every request says which.
 let moved = {};             // semester id -> where its folder seems to be now ({path, backups}), asked once
 let semHtml = "", zipWas = false;
@@ -24,19 +24,19 @@ function renderSemesters(){             // with every renderHeader: only touches
   $("#t-courses").inert = cur.archived;
   const f = S.new_semester, j = S.archive_job, act = S.semesters.find(x => x.active);
   let out = "";
-  if (S.logged_in && cur.number === null) out += strip(`<b>Which semester are you in?</b> Files, deadlines and notes are kept per semester.`,
-    `<input type="number" id="firstNo" min="1" max="20" style="width:80px" aria-label="Semester number" onkeydown="if(event.key==='Enter')firstNumber()"><button class="btn primary" onclick="firstNumber()">Save</button>`);
+  if (S.logged_in && cur.number === null && !SU) out += strip(`<b>Which semester are you in?</b> Files, deadlines and notes are kept per semester.`,
+    `<input type="number" id="firstNo" min="1" max="20" placeholder="e.g. 5" style="width:90px" aria-label="Semester number" onkeydown="if(event.key==='Enter')firstNumber()"><button class="btn primary" onclick="firstNumber()">Save</button>`);
   if (S.folder_gone){
     const m = moved[cur.id];
     if (!m){ moved[cur.id] = {}; api(`semesters/${cur.id}/moved`).then(r => { moved[cur.id] = r; renderHeader(); }).catch(() => {}); }
     out += strip(`<b>${pathHtml(S.root_folder)} wasn't found.</b> Did you rename or move it?${cur.archived ? "" : " Checks and downloads are paused."}
       ${m?.path ? `<br>Looks like it's now <b>${pathHtml(m.path)}</b>. Use this?` : `<div class="meta">If it's on a drive that isn't connected, plug it in: this goes away by itself.</div>`}`,
-      (m?.path ? `<button class="btn primary" onclick="locate(moved['${cur.id}'].path)">Use this</button>` : "")
+      (cur.archived ? "" : `<button class="btn" onclick="newFolder('${cur.id}')">Use a new empty folder</button>`)
       + `<button class="btn ${m?.path ? "" : "primary"}" onclick="locate()">Locate folder…</button>`
-      + (cur.archived ? "" : `<button class="btn" onclick="newFolder('${cur.id}')">Use a new empty folder</button>`), "warn");
+      + (m?.path ? `<button class="btn primary" onclick="locate(moved['${cur.id}'].path)">Use this</button>` : ""), "warn");
   } else delete moved[cur.id];
   if (f && !f.hidden && cur.active) out += strip(`<b>New semester found on the CMS</b> (code ${esc(f.cms)}). Which semester number is this? <span class="muted">${f.courses.length} course${f.courses.length === 1 ? "" : "s"}: ${f.courses.map(esc).join(", ")}</span>`,
-    `<button class="btn primary" onclick="startDialog()">${f.name ? "Start " + esc(f.name) : "Start it"}…</button><button class="btn" onclick="notNow()">Not now</button>`);
+    `<button class="btn" onclick="notNow()">Not now</button><button class="btn primary" onclick="startDialog()">${f.name ? "Start " + esc(f.name) : "Start it"}…</button>`);
   if (cur.archived) out += strip(`<b>${esc(cur.name)}</b> is archived. You can read everything, write notes and tick files as studied. Nothing is checked or downloaded.`,
     (S.semesters.find(x => x.id === cur.id)?.on_cms && S.logged_in ? `<button class="btn" ${S.progress.running ? "disabled" : ""} onclick="lateCheck()">Check once more for late uploads</button>` : "")
     + (cur.active ? `<button class="btn" onclick="showTab('settings')">Settings</button>` : `<button class="btn primary" onclick="viewSemester('${act.id}')">Back to ${esc(act.name)}</button>`));
@@ -46,9 +46,9 @@ function renderSemesters(){             // with every renderHeader: only touches
     : toast(j.error ? "⚠ " + j.error : "Cancelled. No archive zip was made.");
   zipWas = j.running;
   if (out !== semHtml && !($("#semBox").contains(document.activeElement) && document.activeElement.matches("input"))) $("#semBox").innerHTML = semHtml = out;
-  const pick = `<button id="semBtn" aria-haspopup="true" aria-expanded="false" onclick="semMenu()"><span>${esc(cur.name)}</span>${cur.archived ? tag : ""}${icon("chevron-down")}</button>
+  const pick = `<button id="semBtn" aria-haspopup="true" aria-expanded="false" onclick="semMenu()" title="${esc(cur.name)}">${icon("graduation-cap")}<span>${cur.number === null && cur.cms ? "New semester" : esc(cur.name)}</span>${cur.archived ? tag : ""}${icon("chevron-down")}</button>
     <div id="semMenu" hidden>${S.semesters.map(x => `<button class="${x.id === cur.id ? "on" : ""}" onclick="viewSemester('${x.id}')"><span>${esc(x.name)}</span>${x.archived ? tag : ""}</button>`).join("")}
-    <button class="more" onclick="semMenu(false);showTab('settings');document.querySelector('#semCard')?.scrollIntoView({block:'center'})">Manage semesters…</button></div>`;
+    <button class="more" onclick="semMenu(false);showTab('settings');flash($('#semCard'))">Manage semesters…</button></div>`;
   if ($("#semPick").dataset.h !== pick && (one || !$("#semMenu") || $("#semMenu").hidden)){ $("#semPick").innerHTML = pick; $("#semPick").dataset.h = pick; }
 }
 async function firstNumber(){ const n = +$("#firstNo").value; await act(() => api(`semesters/${S.semester.id}`, {number: n, name: "Semester " + n}), "Saved"); document.activeElement.blur(); await load(); }
@@ -60,7 +60,7 @@ let semYes = null;
 function ask(title, html, yes, label = "OK", danger = false){
   $("#semHead").textContent = title; $("#semBody").innerHTML = html;
   const b = $("#semYes"); b.textContent = label; b.disabled = false; b.className = "btn " + (danger ? "danger" : "primary"); semYes = yes;
-  $("#semNo").hidden = !yes; if (!yes) b.textContent = "Close";
+  $("#semNo").hidden = !yes; if (!yes){ b.textContent = "Close"; b.className = "btn"; }
   $("#semModal").classList.add("show"); $("#semBody input")?.focus();
 }
 const tell = (title, html) => ask(title, html, null);
@@ -72,7 +72,7 @@ async function semGo(){
 }
 const semField = (label, id, value, type = "text", more = "") => `<label class="row" style="display:block">${label}<input type="${type}" id="${id}" value="${esc(value ?? "")}" style="width:100%" ${more}></label>`;
 const pathField = (label, id, value) => `<label class="row" style="display:block">${label}</label><div style="display:flex;gap:6px"><input type="text" id="${id}" value="${esc(value || "")}" aria-label="${label}"><button class="btn" onclick="browseTo('${id}')">Browse…</button></div>`;
-async function browseTo(id){ const r = await act(() => api("browse-folder", {what: "any"})); if (r.path) $("#" + id).value = r.path; else if (r.error) toast(r.error); }
+async function browseTo(id){ const r = await act(() => api("browse-folder", {what: "any"})); if (r.path) $("#" + id).value = r.path; else if (r.error) toast("⚠ " + r.error); }
 
 function startDialog(){
   const f = S.new_semester, old = S.semesters.find(x => x.active);
@@ -105,7 +105,7 @@ async function zipDialog(id){
 
 // ----------------------------------------------------------- a folder that was renamed or moved
 async function locate(path, id = S.semester.id){
-  if (!path){ const r = await act(() => api("browse-folder", {what: "any"})); if (r.error) toast(r.error); path = r.path; }
+  if (!path){ const r = await act(() => api("browse-folder", {what: "any"})); if (r.error) toast("⚠ " + r.error); path = r.path; }
   if (!path) return;
   toast("Comparing the files…");
   const r = await act(() => api(`semesters/${id}/folder`, {path, what: "count"}));

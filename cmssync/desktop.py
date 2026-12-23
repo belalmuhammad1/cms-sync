@@ -18,10 +18,11 @@ import threading
 import time
 from pathlib import Path
 
-from . import backup, browsers, search, theme, uninstall, winframe
+from . import backup, browsers, matcher, search, theme, uninstall, winframe
 from .version import VERSION
 
 TITLE = "CMS Sync"
+NIN_BALLOONUSERCLICK = 0x405      # Windows: the pop-up was clicked
 
 
 def _static(name: str) -> str:
@@ -58,8 +59,10 @@ class DesktopApp:
         self._hwnd = 0
         self.uvicorn = None
         self.quitting = False
+        self._broken = False                    # the window opened, but WebView2 in it didn't start
         self._stop = threading.Event()
         self._told_gone = False
+        self._popup_go = ""
         self._search = search.Watcher(self.srv.semesters)      # keeps the text of your files ready for Search
         self._check_lock = threading.Lock()     # one check at a time, from any button or timer
 
@@ -110,11 +113,18 @@ class DesktopApp:
             time.sleep(0.1)
 
     def _start_window(self) -> bool:
+        """False: there's no app window, so the dashboard opens in the browser and says why."""
+        # looked up before pywebview does: without WebView2 it would open an old Internet Explorer window, where the page doesn't work
+        if not browsers.webview2():
+            return self._no_window("Microsoft Edge WebView2 isn't installed")
         try:
             import webview
+            from webview.platforms import winforms
+            if not winforms.is_chromium:
+                return self._no_window("pywebview can't use this WebView2")
+            self._watch_webview2(winforms.Chromium.EdgeChrome)
         except Exception as e:
-            print(f"[desktop] app window unavailable ({e}); using the browser")
-            return False
+            return self._no_window(f"{type(e).__name__}: {e}")
         w, h = 1280, 860
         try:                                    # fit small / scaled screens (e.g. 1280x720 at 150 %)
             scr = webview.screens[0]
@@ -125,8 +135,7 @@ class DesktopApp:
         self.window = webview.create_window(TITLE, self.url, width=w, height=h, min_size=(760, 520),
                                             hidden=self.start_hidden, frameless=True, easy_drag=False,
                                             js_api=buttons,
-                                            background_color=theme.BLACK if self.settings["theme"] != "light"
-                                            else theme.WHITE)
+                                            background_color=theme.background(self.settings["theme"]))
         self.window.events.closing += self._on_closing
         buttons._window = self.window
         self.window.events.shown += self._set_window_icons
@@ -138,11 +147,27 @@ class DesktopApp:
             webview.start(icon=_static("icon.ico"), private_mode=False,
                           storage_path=str(self.info_file.parent / "webview"))
         except Exception as e:
-            print(f"[desktop] app window failed ({type(e).__name__}: {e}); using the browser")
-            self.window = None
-            self.visible = self.srv.visit["window"] = False
-            return False
-        return True
+            return self._no_window(f"{type(e).__name__}: {e}")
+        return not self._broken or self.quitting or self._no_window("WebView2 didn't start")
+
+    def _no_window(self, why: str) -> bool:
+        print(f"[desktop] no app window ({why}); using the browser")
+        self.window = None
+        self._hwnd = 0
+        self.visible = self.srv.visit["window"] = False
+        self.srv.no_window["on"] = True             # the page's banner
+        return False
+
+    def _watch_webview2(self, view):
+        """pywebview only logs it when WebView2 can't start, and leaves an empty window. Close that one instead."""
+        ready = view.on_webview_ready
+
+        def on_webview_ready(this, sender, args):
+            if not args.IsSuccess and not self._broken:
+                self._broken = True
+                threading.Thread(target=self.window.destroy, daemon=True).start()       # not from inside its own event
+            return ready(this, sender, args)
+        view.on_webview_ready = on_webview_ready
 
     def _set_window_frame(self):
         try:
@@ -203,11 +228,30 @@ class DesktopApp:
             M("Quit", lambda: self.quit()),
         )
         self.icon = pystray.Icon("CMSSync", img, f"{TITLE} {VERSION}", menu)
+        self._popup_clicks()
         threading.Thread(target=self.icon.run, daemon=True).start()
 
     # ------------------------------------------------------------ window / tray actions
 
-    def notify(self, message: str, title: str = TITLE):
+    def _popup_clicks(self):
+        """A click on a Windows pop-up opens the app, on the files it's about. pystray doesn't pass that click on."""
+        try:
+            from pystray._util import win32
+            handlers = self.icon._message_handlers
+            before = handlers[win32.WM_NOTIFY]
+
+            def on_message(wparam, lparam):
+                if lparam == NIN_BALLOONUSERCLICK:
+                    threading.Thread(target=self.show, args=(self._popup_go,), daemon=True).start()
+                    return None
+                return before(wparam, lparam)
+            handlers[win32.WM_NOTIFY] = on_message
+        except Exception as e:                  # then the pop-up only tells you
+            print(f"[desktop] pop-ups can't be clicked: {e}")
+
+    def notify(self, message: str, title: str = TITLE, go: str = ""):
+        """go="found": a click shows what the last check found."""
+        self._popup_go = go
         try:
             if self.icon is not None:
                 self.icon.notify(message, title)
@@ -226,11 +270,11 @@ class DesktopApp:
                 pass
 
     def _on_check_finished(self, summary: dict):
-        if not self.visible and any(summary.get(k) for k in ("new", "updated", "review", "fresh")):
+        if not self.visible and any(summary.get(k) for k in ("new", "updated", "review", "fresh", "found")):
             self.set_dot(True)
 
     def _on_closing(self):
-        if self.quitting:
+        if self.quitting or self._broken:
             return True
         if uninstall.done["removed"]:           # not from inside this event: quit() closes the window itself
             threading.Thread(target=self.quit, daemon=True).start()
@@ -244,10 +288,11 @@ class DesktopApp:
             self.notify("Still running in the tray. Right-click the icon near the clock to quit.")
         return False                            # cancel the close
 
-    def show(self):
-        """Open / bring to front (tray, double-click, or starting the app a second time)."""
+    def show(self, go: str = ""):
+        """Open / bring to front (tray, double-click, a pop-up, or starting the app a second time).
+        go="found": on the files of the last check."""
         self.set_dot(False)
-        if self.settings["browser"] == "app" and self.window is not None:
+        if self.settings["browser"] == "app" and self.window is not None and not self._broken:
             self.window.show()
             self.visible = True
             try:
@@ -256,12 +301,17 @@ class DesktopApp:
                 print(f"[desktop] couldn't raise the window: {e}")
             self._set_window_icons()
             self._set_window_frame()
+            if go == "found":
+                try:
+                    self.window.evaluate_js("showFound()")
+                except Exception as e:
+                    print(f"[desktop] couldn't show the new files: {e}")
             return
-        self._open_in_browser()
+        self._open_in_browser(go)
 
-    def _open_in_browser(self):
+    def _open_in_browser(self, go: str = ""):
         choice = self.settings["browser"]
-        browsers.open_url(self.url, "default" if choice == "app" else choice)
+        browsers.open_url(self.url + ("#found" if go == "found" else ""), "default" if choice == "app" else choice)
 
     def toggle_pause(self):
         self.settings["auto_checks_paused"] = not self.settings["auto_checks_paused"]
@@ -311,13 +361,10 @@ class DesktopApp:
         if res.get("error"):
             self.notify(res["error"][:200], "CMS Sync: check failed")
             return
-        parts = [f"{res[k]} {w}" for k, w in (("new", "new"), ("updated", "updated"), ("review", "need review"))
-                 if res.get(k)]
-        if parts and (self.settings["notify_new"] or not automatic):
-            detail = ", ".join(f.split(": ", 1)[-1] for f in res.get("files", [])[:4])
-            self.notify(detail or "Open CMS Sync to see them.", "CMS Sync: " + ", ".join(parts))
-        elif not parts and not quiet and not automatic:
-            self.notify("Nothing new on the CMS.")
+        if res["found"] and (self.settings["notify_new"] or not automatic):
+            self.notify(res["text"][:250], "CMS Sync: " + res["counts"], go="found")
+        elif not res["found"] and not quiet and not automatic:
+            self.notify(res["text"][:250] + ".")
 
     def _due(self) -> bool:
         s = self.settings
@@ -372,6 +419,7 @@ class DesktopApp:
         self.srv.end_visit()
         self._stop.set()
         self._search.stop()
+        matcher.stop()
         try:
             self.info_file.unlink(missing_ok=True)
         except OSError:

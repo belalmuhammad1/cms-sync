@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Choosing files of one course: an exam or a range of weeks, types, and single files. Used by the exam bundle (bundle.js)
-// and the AI toolbox (toolbox.js). A choice p: {key, files, weeks, exams, nums: the weeks there are, from, to,
+// Choosing files of one course: an exam or a range of weeks, types, and single files. Used by the Export page
+// (toolbox.js). A choice p: {key, files, weeks, exams, nums: the weeks there are, from, to,
 // none: also files without a week, kinds, off: files you unticked, exam, names: the types offered, kindOf, usable, set: the
 // name of the function that changes it and redraws, open: the one that opens another course}
 const plainKind = f => f.solution ? "solution" : f.kind;
@@ -32,10 +32,13 @@ function pickerHtml(p, open){
   const shown = pickedShown(p), weeks = pickInWeeks(p), set = js => `${p.set}(p=>{${js}})`;
   const week = (end, label) => `<label>${label} <select data-k="${end}" aria-label="${end} week" onchange="${set(`pickWeek(p,'${end}',+this.value)`)}">${p.nums.map(n => `<option ${n === p[end] ? "selected" : ""}>${n}</option>`).join("")}</select></label>`;
   let at = null;
-  return `<div class="row"><label>Course <select data-k="course" onchange="${p.open}(this.value)">${Object.keys(S.courses).map(k => `<option value="${k}" ${k === p.key ? "selected" : ""}>${esc(courseLabel(k))}</option>`).join("")}</select></label>
-      ${p.exams.length ? `<label>Up to <select data-k="exam" onchange="${set("pickExam(p,this.value)")}"><option value="">weeks I choose</option>${p.exams.map(e => `<option value="${e.id}" ${e.id === p.exam ? "selected" : ""}>${esc(e.title)}, ${dueDay(e.due).toLocaleDateString([], {day: "numeric", month: "short"})}</option>`).join("")}</select></label>` : ""}</div>
-    ${p.files.length ? `<div class="row">${p.nums.length ? week("from", "Week") + week("to", "to") : ""}
-      ${p.nums.length && p.weeks.some(w => w.n < 0) ? `<label><input type="checkbox" data-k="none" ${p.none ? "checked" : ""} onchange="${set("p.none=this.checked")}"> also files without a week</label>` : ""}</div>
+  const how = p.exam ? "e" + p.exam : p.nums.length && (p.weeksOpen || p.from !== p.nums[0] || p.to !== p.nums.at(-1)) ? "weeks" : "all";
+  const scope = (k, name, small, js) => `<button class="pickbtn ${how === k ? "on" : ""}" data-k="scope-${k}" aria-pressed="${how === k}" onclick="${set(js)}">${name}${small ? `<small>${small}</small>` : ""}</button>`;
+  return `<label>Course <select data-k="course" onchange="${p.open}(this.value)">${Object.keys(S.courses).map(k => `<option value="${k}" ${k === p.key ? "selected" : ""}>${esc(courseLabel(k))}</option>`).join("")}</select></label>
+    ${p.files.length ? `${p.nums.length ? `<div class="scope" role="group" aria-label="Which weeks">${p.exams.map(e => scope("e" + e.id, esc(e.title), `${e.upto && e.upto !== p.nums[0] ? `Weeks ${p.nums[0]}-${e.upto}` : `Week ${p.nums[0]}`} · ${dueDay(e.due).toLocaleDateString([], {day: "numeric", month: "short"})}`, `p.weeksOpen=false;pickExam(p,${e.id})`)).join("")}
+        ${scope("all", "Whole course", plural(p.files.length, "file"), "p.weeksOpen=false;p.exam='';p.from=p.nums[0];p.to=p.nums.at(-1);p.none=true")}${scope("weeks", "Choose weeks…", how === "weeks" ? pickWhen(p) : "", "p.exam='';p.weeksOpen=true")}</div>` : ""}
+      ${how === "weeks" ? `<div class="row">${week("from", "Week") + week("to", "to")}
+        ${p.weeks.some(w => w.n < 0) ? `<label><input type="checkbox" data-k="none" ${p.none ? "checked" : ""} onchange="${set("p.none=this.checked")}"> also files without a week</label>` : ""}</div>` : ""}
     <div class="chips" style="margin-top:10px">${p.names.filter(([k]) => p.files.some(f => p.kindOf(f) === k)).map(([k, l]) => `<button class="chip ${p.kinds.has(k) ? "on" : ""}" data-k="kind-${k}" aria-pressed="${p.kinds.has(k)}" onclick="${set(`toggle(p.kinds,'${k}')`)}">${l}<span class="n">${weeks.filter(f => p.kindOf(f) === k).length}</span></button>`).join("")}</div>
     <details class="pickone" ${open ? "open" : ""}><summary>Choose single files <span class="muted">(<span class="num">${pickFiles(p).filter(p.usable).length}</span> of <span class="num">${shown.length}</span>)</span></summary><div class="picklist">${shown.map(f => {
       const head = f.n !== at ? `<div class="muted wk">${f.n > 0 ? "Week " + f.n : "No week"}</div>` : "", ok = p.usable(f); at = f.n;

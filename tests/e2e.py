@@ -103,6 +103,10 @@ requests.post(BASE + "/_bump", json={"old": oldp, "new": newp})
 res3 = sy.run()
 print("RUN 3 (after re-upload):", {k: v for k, v in res3.items() if k != "files"})
 assert res3["updated"] == 1
+print("what it says:", res3["text"])
+assert res3["counts"] == "1 updated" and res3["text"].startswith("1 updated in CSEN407 (Lecture 10") and res["first"] and not res3["first"]
+assert [db.one("SELECT title FROM items WHERE content_id=?", (i,))["title"] for i in res3["found"]] == ["Lecture 10"] and sy.progress["found"] == res3["found"]
+assert res2["found"] == [] and res2["text"] == "Nothing new on the CMS", res2["text"]
 assert (co / "Lecture 10.pdf").read_bytes() == content_for(newp)
 
 # undo that replacement -> old content back, and it isn't re-applied next run

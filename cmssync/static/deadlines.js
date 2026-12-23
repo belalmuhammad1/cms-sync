@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Deadlines and exam dates: the Deadlines page, the strip on Home, and the exams part of Courses.
+// Deadlines and exam dates: the strip and the list on a course's page. Home shows the next ones.
 // DL (index.html) holds them all: {id, course_key, title, due, text, kind: deadline | exam, source: item | page | you}
+let MAYBE = [];                  // exam dates an announcement mentions, until you say what they are
+let dlOpen = false;              // is a course's list of deadlines open?
+function setDL(rows){ DL = rows.filter(d => d.kind !== "maybe"); MAYBE = rows.filter(d => d.kind === "maybe"); }
 const EXAM_NAMES = ["Quiz 1", "Quiz 2", "Quiz 3", "Midterm", "Final"];
 const dueDay = due => new Date(+due.slice(0,4), due.slice(5,7) - 1, +due.slice(8,10));
 const daysTo = due => { const t = new Date(); return Math.round((dueDay(due) - new Date(t.getFullYear(), t.getMonth(), t.getDate())) / 86400e3); };
@@ -10,13 +13,6 @@ const isPast = d => d.due && (d.due.includes("T") ? new Date(d.due) < new Date()
 const upcoming = () => DL.filter(d => d.due && !isPast(d));
 const nextExam = key => upcoming().find(d => d.kind === "exam" && d.course_key === key);
 
-function nextStrip(){             // on Home: the next things in the coming month
-  const soon = upcoming().filter(d => daysTo(d.due) <= 31).slice(0, 6);
-  if (!soon.length) return "";
-  return `<div class="card"><h2>Next deadlines</h2><div class="next">${soon.map(d => `<button style="--c:${courseColor(d.course_key)}" onclick="showTab('deadlines')">
-    <span class="t">${d.kind === "exam" ? icon("graduation-cap") + " " : ""}${esc(courseLabel(d.course_key))} · ${esc(d.title)} ${inDays(d.due)}</span>
-    <span class="muted">${dueDay(d.due).toLocaleDateString([], {weekday: "short", day: "numeric", month: "short"})}${dueTime(d.due) ? ", " + dueTime(d.due) : ""}</span></button>`).join("")}</div></div>`;
-}
 function dlRow(d, tag = true){
   return `<div class="dl" data-dl="${d.id}"><div class="when">${d.due ? `<b>${dueDay(d.due).toLocaleDateString([], {weekday: "short", day: "numeric", month: "short"})}</b><span class="${daysTo(d.due) >= 0 && daysTo(d.due) <= 7 ? "soon" : "muted"}">${dueTime(d.due) ? dueTime(d.due) + ", " : ""}${inDays(d.due)}</span>` : `<span class="muted">No date found</span>`}</div>
     <div class="what">${d.kind === "exam" ? icon("graduation-cap") + " " : ""}<b>${esc(d.title)}</b> ${tag ? courseTag(d.course_key) : ""}
@@ -24,21 +20,28 @@ function dlRow(d, tag = true){
     <button class="link icbtn" title="Edit" aria-label="Edit ${esc(d.title)}" onclick="editDeadline(${d.id})">${icon("pencil")}</button>
     <button class="link icbtn" title="Delete" aria-label="Delete ${esc(d.title)}" onclick="deleteDeadline(${d.id})">${icon("trash-2")}</button></div>`;
 }
-function renderDeadlines(){
-  const now = upcoming(), none = DL.filter(d => !d.due), past = DL.filter(isPast).reverse(), open = $("#dlPast")?.open;
-  $("#t-deadlines").innerHTML = `<div class="card"><h2>Coming up</h2>
-    <p class="hint">Found in your courses' announcements and file descriptions during a check. Add your own, or correct one: a check won't undo your changes. Exam dates are here too.</p>
-    <div style="display:flex;gap:8px;margin-bottom:8px"><button class="btn primary" onclick="editDeadline(0)">Add a deadline</button><button class="btn" onclick="editDeadline(0,'exam')">Add an exam</button></div>
-    ${now.map(d => dlRow(d)).join("") || empty("calendar-clock", "Nothing coming up", DL.length ? "Every deadline the app knows has passed." : "Deadlines your courses announce appear here after a check.")}</div>
-    ${none.length ? `<div class="card"><h2>Without a date</h2><p class="hint">The CMS mentions a deadline here, but the app couldn't read a date. Press the pencil to set it.</p>${none.map(d => dlRow(d)).join("")}</div>` : ""}
-    ${past.length ? `<div class="card"><details id="dlPast" ${open ? "open" : ""}><summary><b>Past deadlines (<span class="num">${past.length}</span>)</b></summary>${past.map(d => dlRow(d)).join("")}</details></div>` : ""}`;
+function courseDeadlines(k, next){
+  const mine = DL.filter(d => d.course_key === k), now = upcoming().filter(d => d.course_key === k), none = mine.filter(d => !d.due), past = mine.filter(isPast).reverse(), open = $("#dlPast")?.open;
+  return MAYBE.filter(d => d.course_key === k).map(d => `<div class="dstrip" data-maybe="${d.id}">${icon("graduation-cap")}<span title="${esc("On the CMS: " + d.text)}">Your announcement mentions <b>${esc(d.title)}</b>: “${esc(d.text)}”</span>
+      <button class="btn small primary" onclick="confirmExam(${d.id})">Add as ${esc(d.title)}, ${dayShort(d.due)}</button><button class="btn small" onclick="editDeadline(${d.id})">Edit…</button><button class="btn small" onclick="deleteDeadline(${d.id})">Ignore</button></div>`).join("")
+    + `<div class="dstrip ${next ? "" : "none"}">${icon("calendar-clock")}${next ? `<span title="${esc(next.text ? "On the CMS: " + next.text : "")}"><b>${esc(next.title)}</b> · ${dayShort(next.due)}${dueTime(next.due) ? ", " + dueTime(next.due) : ""} · ${inDays(next.due)}</span>` : `<span class="muted">${mine.length ? "No deadline coming up" : "No deadlines found in your course announcements"}</span>`}
+      <button class="link" id="dlMore" aria-expanded="${dlOpen}" aria-controls="courseDl" onclick="dlOpen=!dlOpen;renderFiles();$('#dlMore').focus()">${dlOpen ? "Close" : mine.length ? `All deadlines (<span class="num">${mine.length}</span>)` : "Add one"}</button>
+      ${next ? `<button class="link" title="Get this course's files ready in Export" onclick="openToolbox('${k}', false, ${next.kind === "exam" ? next.id : 0})">Prepare</button>` : ""}</div>
+    ${dlOpen ? `<div class="card" id="courseDl"><div class="btns"><button class="btn small" onclick="editDeadline(0,'exam','${k}')">Add an exam</button><button class="btn small" onclick="editDeadline(0,'deadline','${k}')">Add a deadline</button></div>
+      ${now.map(d => dlRow(d, false)).join("") || `<p class="muted">Nothing coming up. Deadlines from your course announcements appear here after a check, and exam dates are the ones you add.</p>`}
+      ${none.length ? `<p class="muted" style="margin:12px 0 0">The CMS mentions these, but the app couldn't read a date. Press the pencil to set it.</p>${none.map(d => dlRow(d, false)).join("")}` : ""}
+      ${past.length ? `<details id="dlPast" ${open ? "open" : ""}><summary>Past (<span class="num">${past.length}</span>)</summary>${past.map(d => dlRow(d, false)).join("")}</details>` : ""}</div>` : ""}`;
+}
+async function confirmExam(id){
+  const d = MAYBE.find(x => x.id === id);
+  await act(() => api("deadlines", {id, kind: "exam", title: d.title, course_key: d.course_key, due: d.due}), `Added: ${d.title}, ${dayShort(d.due)}`); await reloadDeadlines();
 }
 
 let dlEdit = null;                // {id, kind} being edited in the dialog
 function editDeadline(id, kind = "deadline", course){
-  const d = DL.find(x => x.id === id), exam = (d?.kind || kind) === "exam";
+  const d = [...DL, ...MAYBE].find(x => x.id === id), exam = ["exam", "maybe"].includes(d?.kind || kind);
   dlEdit = {id, kind: exam ? "exam" : "deadline"};
-  $("#dlHead").textContent = (id ? "Edit " : "Add ") + (exam ? "exam" : "deadline");
+  $("#dlHead").textContent = (id && d.kind !== "maybe" ? "Edit " : "Add ") + (exam ? "exam" : "deadline");
   $("#dlNameLabel").textContent = exam ? "Exam (e.g. Quiz 2, Midterm, Final)" : "What is due?";
   $("#dlText").hidden = !d?.text; $("#dlText").textContent = d?.text ? `On the CMS: “${d.text}”` : "";
   $("#dlCourse").innerHTML = Object.keys(S.courses).map(k => `<option value="${k}" ${k === (d?.course_key || course || fCourse) ? "selected" : ""}>${esc(courseLabel(k))}</option>`).join("");
@@ -53,19 +56,11 @@ async function saveDeadline(){
   closeModals(); await reloadDeadlines();
 }
 async function reloadDeadlines(){ 
-  DL = await api("deadlines");
-  if (tab === "courses") $("#exams").outerHTML = examsCard(Object.keys(S.courses));     // the rest may have changes you haven't saved
-  else render();
+  setDL(await api("deadlines")); render();
 }
 async function deleteDeadline(id){
-  const d = DL.find(x => x.id === id);
+  const d = [...DL, ...MAYBE].find(x => x.id === id);
   await act(() => api(`deadlines/${id}/delete`, {})); await reloadDeadlines();
-  toast(""); const t = $("#toast"); t.innerHTML = `Deleted “${esc(d.title)}” <button class="link" style="pointer-events:auto" onclick="undeleteDeadline(${id})">Undo</button>`;
+  toast(`${d.kind === "maybe" ? "Ignored" : "Deleted"} “${d.title}”`, `<button class="link" onclick="undeleteDeadline(${id})">Undo</button>`);
 }
 async function undeleteDeadline(id){ await act(() => api(`deadlines/${id}/restore`, {}), "Put back"); await reloadDeadlines(); }
-
-function examsCard(keys){        // on the Courses page
-  return `<div class="card" id="exams"><h2>Exam dates</h2><p class="hint">Quizzes, midterms and finals. Home counts down to them, and the course's card gets a gold border in the week before.</p>
-  <table><tbody>${keys.map(k => { const ex = DL.filter(d => d.kind === "exam" && d.course_key === k); return `<tr><td style="width:190px">${courseTag(k)}</td><td>${ex.map(d => dlRow(d, false)).join("") || `<span class="muted">No exam dates yet</span>`}</td>
-    <td style="width:110px"><button class="btn small" onclick="editDeadline(0,'exam','${k}')">Add exam</button></td></tr>`; }).join("")}</tbody></table></div>`;
-}

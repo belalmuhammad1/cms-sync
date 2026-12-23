@@ -1,4 +1,6 @@
-CMS Sync 1.0.1
+CMS Sync 1.1.0-beta.1 (test version of the new design)
+If something breaks, go back to version 1.0.1: your settings and files stay.
+
 Downloads your GUC CMS course files, names them and sorts them into your folders.
 An unofficial student tool. It isn't made or approved by the GUC.
 
@@ -24,7 +26,10 @@ The app isn't signed yet, so Windows doesn't know it.
 - No "Run anyway" (Smart App Control is on): it won't run on your PC until the signed version is released.
   Don't turn Smart App Control off for it.
 
-Needs Windows 10 or 11 (64-bit).
+WHAT IT NEEDS
+Windows 10 or 11 (64-bit). The window needs Microsoft Edge WebView2, which Windows 11 already has; without it the app
+opens in your browser. Microsoft Office is optional: it's only for showing PowerPoint, Word and Excel files as PDFs.
+You don't need Python.
 
 CMS Sync is free software under the GNU GPL, version 3 or later: see LICENSE, NOTICE and THIRD_PARTY_NOTICES.md
 (they open in Notepad).

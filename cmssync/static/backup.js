@@ -8,14 +8,13 @@ function backupCard(){
   if (b.gone && moved.bk === undefined){ moved.bk = ""; api(`semesters/${S.semester.id}/moved`).then(r => { moved.bk = r.backups; if (tab === "settings") renderSettings(); }).catch(() => {}); }
   return `<div class="card" id="backupCard"><h2>Backups</h2>
     <p class="hint">Each semester has one small zip with your notes, studied ticks, deadlines, exam dates, activity, rules and settings. It's updated once a day if something changed, and the version before is kept too. When a semester is archived, its zip becomes final. Your password and the course files aren't in it.</p>
-    <div style="display:flex;gap:6px"><input type="text" id="bkIn" aria-label="Backup folder" value="${esc(b.chosen)}" placeholder="${esc(b.chosen ? "In each semester's folder" : b.folder || "In each semester's folder")}"><button class="btn" onclick="browseBackup()">Browse…</button><button class="btn" onclick="saveBackupFolder()">Save</button></div>
+    ${b.chosen ? `<p style="margin:0 0 6px"><b>${pathHtml(b.chosen)}</b></p>` : ""}<div style="display:flex;gap:6px"><input type="text" id="bkIn" onchange="saveBackupFolder()" aria-label="Backup folder" value="${esc(b.chosen)}" placeholder="${esc(b.chosen ? "In each semester's folder" : b.folder || "In each semester's folder")}"><button class="btn" onclick="browseBackup()">Browse…</button></div>
     <label class="row"><input type="checkbox" ${b.auto ? "checked" : ""} onchange="saveSetting({backup_auto:this.checked}, this.checked ? 'Daily backups on' : 'Daily backups off. Back up now still works.')"> Back up once a day by itself</label>
-    <p class="hint">${b.chosen ? "The backups of all semesters go here. Clear the box and save to keep each one in its semester's folder again." : "Tip: pick a Google Drive or OneDrive folder and your backups survive a broken laptop."}</p>
-    ${b.gone ? `<p><b>${pathHtml(b.chosen)} wasn't found.</b> Did you rename or move it?${moved.bk ? ` Looks like it's now <b>${pathHtml(moved.bk)}</b>.` : ""}</p><div style="display:flex;gap:8px;margin-bottom:10px">${moved.bk ? `<button class="btn primary" onclick="useBackups(moved.bk)">Use this</button>` : ""}<button class="btn" onclick="locateBackups()">Locate folder…</button></div>` : ""}
+    <p class="hint">${b.chosen ? "The backups of all semesters go here. Clear the box to keep each one in its semester's folder again." : "Tip: pick a Google Drive or OneDrive folder and your backups survive a broken PC."}</p>
+    ${b.gone ? `<p><b>${pathHtml(b.chosen)} wasn't found.</b> Did you rename or move it?${moved.bk ? ` Looks like it's now <b>${pathHtml(moved.bk)}</b>.` : ""}</p><div style="display:flex;gap:8px;margin-bottom:10px"><button class="btn" onclick="locateBackups()">Locate folder…</button>${moved.bk ? `<button class="btn primary" onclick="useBackups(moved.bk)">Use this</button>` : ""}</div>` : ""}
     <p>${b.gone ? "" : b.error ? `<b>The last backup failed.</b> ${esc(b.error)}` : b.last ? `Last backup of ${esc(S.semester.name)}: <b>${ago(b.last)}</b>` : "No backup yet."}</p>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" onclick="backupNow()" ${b.folder && !b.gone ? "" : "disabled"}>Back up now</button>
-    <button class="btn" onclick="pickBackup()">Restore from backup…</button>
-    ${b.last ? `<button class="btn" onclick="act(()=>api('open',{special:'backups'}))">Open folder</button>` : ""}</div></div>`;
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" onclick="pickBackup()">Restore from backup…</button>
+    ${b.last ? `<button class="btn" onclick="act(()=>api('open',{special:'backups'}))">Open folder</button>` : ""}<button class="btn primary" onclick="backupNow()" ${b.folder && !b.gone ? "" : "disabled"}>Back up now</button></div></div>`;
 }
 async function backupNow(replace){
   let r;
@@ -27,8 +26,8 @@ async function backupNow(replace){
   toast(r.made ? "Backed up: " + r.name : "Nothing changed since the last backup"); await load();
 }
 async function useBackups(path){ await act(() => api("settings", {backup_folder: path}), "Backups go to " + path); delete moved.bk; await load(); }
-async function locateBackups(){ const r = await act(() => api("browse-folder", {what: "backup"})); if (r.path) await useBackups(r.path); else if (r.error) toast(r.error); }
-async function browseBackup(){ const r = await act(() => api("browse-folder", {what: "backup"})); if (r.path) $("#bkIn").value = r.path; else if (r.error) toast(r.error); }
+async function locateBackups(){ const r = await act(() => api("browse-folder", {what: "backup"})); if (r.path) await useBackups(r.path); else if (r.error) toast("⚠ " + r.error); }
+async function browseBackup(){ const r = await act(() => api("browse-folder", {what: "backup"})); if (r.path){ $("#bkIn").value = r.path; await saveBackupFolder(); } else if (r.error) toast("⚠ " + r.error); }
 async function saveBackupFolder(){
   const old = S.backup.folder;
   await act(() => api("settings", {backup_folder: $("#bkIn").value}), "Saved. New backups go there" + (old ? "; earlier ones stay where they are" : ""));
@@ -36,7 +35,7 @@ async function saveBackupFolder(){
 }
 async function pickBackup(){
   const r = await act(() => api("browse-backup", {}));
-  if (r.path) await showRestore(r.path); else if (r.error) toast(r.error);
+  if (r.path) await showRestore(r.path); else if (r.error) toast("⚠ " + r.error);
 }
 async function showRestore(path){
   RST = await act(() => api("backup/inspect", {path}));

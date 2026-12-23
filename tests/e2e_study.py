@@ -240,11 +240,27 @@ post("deadlines", {"id": rep["id"], "title": "Report", "course_key": "1-1", "due
 post(f"deadlines/{m1['id']}/delete")
 r = post("deadlines", {"title": "Quiz 2", "course_key": "1-1", "due": "2026-12-26", "kind": "exam"}).json()
 sy.find_deadlines("1-1", PAGE.replace("to be announced", "20/12/2026"))
+check("what a check finds is never an exam: those are only yours", {r["kind"] for r in db.q("SELECT kind FROM deadlines WHERE source<>'you'")} == {"deadline"})
 lst = get("deadlines").json()
 check(f"a check keeps your change, your exam, and what you deleted deleted ({[(d['title'], d['due'], d['kind']) for d in lst]})",
       [(d["title"], d["due"], d["kind"]) for d in lst] == [("Quiz 2", "2026-12-26", "exam"), ("Report", "2026-12-30T12:00", "deadline")])
 post(f"deadlines/{m1['id']}/restore")
 check("Undo brings it back", "Part1 submission" in [d["title"] for d in get("deadlines").json()])
+soon = dt.date.today() + dt.timedelta(12)
+says = lambda *lines: [(d["title"], d["due"], d.get("kind")) for d in deadlines.from_page('<div id="x_desc">' + "".join(f"<p>{x}</p>" for x in lines) + "</div>", "k")]
+on = f"{soon.day}/{soon.month}/{soon.year}"
+check("an exam in an announcement: only something to confirm", says(f"Quiz 2 will be held on {on} at 9:00 am") == [("Quiz 2", soon.isoformat() + "T09:00", "maybe")]
+      and says(f"The midterm is on {soon.day} {soon.strftime('%B')} {soon.year}") == [("Midterm", soon.isoformat(), "maybe")] and says(f"Final exam: {on}") == [("Final", soon.isoformat(), "maybe")])
+check("not without a date, when it's over, or about grades", not says("Quiz 2 covers lectures 1-3", "Quiz 2 is worth 7.5%", "Quiz 3 was on 1/2/2020", f"Quiz 1 grades are out since {on}", "Final Project"))
+check("a deadline stays a deadline", [k for *_, k in says(f"Quiz 2 report deadline: {on}")] == [None])
+db_x = server.db
+deadlines.save_found(db_x, "exam-test", deadlines.from_page(f'<div id="x_desc"><p>Quiz 2 will be on {on}</p></div>', "exam-test"), "page")
+ask = [d for d in deadlines.maybe(db_x) if d["course_key"] == "exam-test"]
+check("it isn't in the list of exams until you confirm", len(ask) == 1 and not [d for d in deadlines.shown(db_x) if d["course_key"] == "exam-test"])
+db_x.x("INSERT INTO deadlines (course_key,title,due,text,kind,source,edited,created) VALUES ('exam-test','Quiz 2',?,'','exam','you',1,0)", (soon.isoformat(),))
+check("kept as hidden, so version 1.0 doesn't show it as a deadline", all(r["hidden"] == 1 for r in db_x.q("SELECT hidden FROM deadlines WHERE kind='maybe'")))
+check("you have it already: no question", not [d for d in deadlines.maybe(db_x) if d["course_key"] == "exam-test"])
+db_x.x("DELETE FROM deadlines WHERE course_key='exam-test'")
 sample = [(d["title"], d["due"]) for d in deadlines.from_page((Path(__file__).parent / "sample_course_page.htm").read_text(encoding="utf-8"), "61-70")]
 check(f"the test page's announcements: {sample}", sample == [("Tiny compiler, part 1 (see the starter kit)", "2025-12-10"), ("Assignment 2 (five short puzzles)", "2025-11-16"), ("Assignment 1 (three warm-up puzzles)", "2025-10-26T23:59")])
 bad = [post("deadlines", {"title": "x", "course_key": "1-1", "due": "2026-12-01", **b}).status_code

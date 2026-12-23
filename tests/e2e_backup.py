@@ -240,7 +240,7 @@ check("restore accepted", code == 200)
 info = running(old["pid"])
 st, item = call("state")[1], call("items")[1][0]
 check(f"the app restarted by itself (port {info['port']})", info["pid"] != old["pid"] and info["port"] == 8799)
-check("settings are the old ones again, also after the old copy quit", st["theme"] == "dark" and st["badge_days"] == 7)
+check("settings are the old ones again, also after the old copy quit", st["theme"] == "system" and st["badge_days"] == 7)
 check("so are the ticks and notes", item["studied"] == 5.0 and item["notes"] == 3)
 check("backups keep going where you chose last", st["backup"]["chosen"] == str(TMP / "Cloud"))
 check("no CMS check was started", not st["progress"]["running"] and st["last_sync"] == s["last_sync"])

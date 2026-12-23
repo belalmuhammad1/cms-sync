@@ -11,11 +11,11 @@ const savesOnTheWay = new Map();                            // file id -> promis
 
 const noteColours = t => t === "highlight" ? S.note_colours : S.pen_colours;
 const noteBar = () => `<div class="ptools pnotes" id="pnotes" hidden>
-  ${[["highlight","highlighter","Highlight text (or drag over a picture)"],["text","type","Write a text note: click where it goes"],["pen","pen-line","Draw with the pen"],["erase","eraser","Eraser: click one of your notes, or drag over them"]]
-    .map(([t, ic, title]) => `<button data-tool="${t}" title="${title}" aria-label="${title}" aria-pressed="false" onclick="setTool('${t}')">${icon(ic)}</button>`).join("")}
+  ${[["highlight","highlighter","Highlight text (or drag over a picture)","Highlight"],["text","type","Write a text note: click where it goes","Text note"],["pen","pen-line","Draw with the pen","Pen"],["erase","eraser","Eraser: click one of your notes, or drag over them","Eraser"]]
+    .map(([t, ic, title, label]) => `<button data-tool="${t}" title="${title}" aria-label="${title}" aria-pressed="false" onclick="setTool('${t}')">${icon(ic)}${label}</button>`).join("")}
   <span id="pvInk"></span><i></i>
   <button id="pvUndo" title="Undo (Ctrl+Z)" aria-label="Undo" disabled onclick="noteUndo()">${icon("undo-2")}</button><button id="pvRedo" title="Redo (Ctrl+Y)" aria-label="Redo" disabled onclick="noteUndo(true)">${icon("redo-2")}</button><i></i>
-  <button id="pvExport" title="Export annotated copy: a new PDF with your notes, next to the original" aria-label="Export annotated copy" disabled onclick="exportNotes()">${icon("file-output")}</button>
+  <button id="pvExport" title="Export annotated copy: a new PDF with your notes, next to the original" aria-label="Export annotated copy" disabled onclick="exportNotes()">${icon("file-output")}Save a copy</button>
   <span class="muted" id="pvSaved" role="status"></span></div>`;
 
 // ----------------------------------------------------------- opening

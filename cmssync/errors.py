@@ -5,9 +5,11 @@ from __future__ import annotations
 import errno
 import re
 import sqlite3
+import traceback
 from pathlib import Path
 
 import requests
+from starlette.exceptions import HTTPException
 
 FOLDERS = re.compile(r"\b[A-Za-z]:[\\/](?:[^\"'<>|:*?\r\n]*[\\/])?")
 
@@ -15,6 +17,18 @@ FOLDERS = re.compile(r"\b[A-Za-z]:[\\/](?:[^\"'<>|:*?\r\n]*[\\/])?")
 def short(text: str) -> str:
     """Without the folders of a path: they can have someone's name in them."""
     return FOLDERS.sub(lambda m: "…\\", text)
+
+
+class Said(Exception):
+    """A problem described in our own words. Only `text` goes to the page, never what Python makes of an error."""
+
+    def __init__(self, text: str = ""):
+        super().__init__(text)
+        self.text = text
+
+
+class Refused(Said, RuntimeError):
+    """Something the app can't do right now, and why."""
 
 
 class Log:
@@ -32,10 +46,11 @@ class Log:
 
 
 def plain(e: BaseException) -> str:
-    if hasattr(e, "detail"):                                    # an answer server.py already wrote
-        return str(e.detail)
-    if type(e) is RuntimeError or type(e).__module__.startswith("cmssync"):     # our own words
-        return str(e)
+    """What the page says about it. The whole error goes in the log."""
+    if isinstance(e, HTTPException):                            # an answer server.py already wrote
+        return e.detail
+    if isinstance(e, Said):
+        return e.text
     print(f"[error] {type(e).__name__}: {e}")
     if isinstance(e, requests.HTTPError) and e.response is not None:
         return f"The CMS answered with an error ({e.response.status_code}). Try again later."
@@ -52,4 +67,5 @@ def plain(e: BaseException) -> str:
         if isinstance(e, FileNotFoundError):
             return f"Windows couldn't find {name}."
         return f"Windows couldn't read or write {name}."
+    print("".join(traceback.format_exception(e)))
     return "Something unexpected went wrong. The details are in the app's log (cmssync.log)."

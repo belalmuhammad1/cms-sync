@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The first-run setup: when it shows, and which main folders make sense.
 
-From the student's point of view: a new user is led through twelve short steps. Closing it half way is fine, it goes on
+From the student's point of view: a new user is led through eight short steps. Closing it half way is fine, it goes on
 from there at the next start. Somebody who already uses the app never sees it by itself.
 """
 from __future__ import annotations
@@ -13,14 +13,15 @@ import tempfile
 from pathlib import Path
 
 from . import toolbox
+from .errors import Said
 from .store import app_dir
 
-STEPS = ("welcome", "login", "semester", "folder", "layout", "courses", "names", "check", "running", "backup", "ai", "finish", "done")
+STEPS = ("welcome", "login", "semester", "layout", "courses", "check", "running", "finish", "done")
 COURSE_FILES = {".pdf", ".pptx", ".ppt", ".docx", ".doc", ".xlsx", ".xls", ".zip", ".rar"}
 MOST = 20000                    # look at this many files at most: it's only a count
 
 
-class FolderError(Exception):
+class FolderError(Said):
     pass
 
 
@@ -40,6 +41,25 @@ def _program() -> tuple[Path, bool]:
     return Path(__file__).resolve().parent.parent, True
 
 
+def system_folder(p: str) -> bool:
+    """Does it belong to Windows or to other programs? p: from _norm."""
+    env = os.environ.get
+    return any(_in(p, d) for d in (env("SystemRoot"), env("ProgramFiles"), env("ProgramFiles(x86)"), env("ProgramW6432"), env("ProgramData")) if d)
+
+
+def check_backups(text: str) -> str:
+    """A backup folder you typed or picked. FolderError says why it can't be one."""
+    if not os.path.isabs(text):
+        raise FolderError("Type the whole path, like D:\\Backups, or use Browse.")
+    f = os.path.normpath(text)
+    p = _norm(f)
+    if system_folder(p):
+        raise FolderError("That folder belongs to Windows or to other programs. Choose one of your own.")
+    if _in(p, app_dir()):
+        raise FolderError("CMS Sync keeps its own data there, and the backups would go with it. Choose another folder.")
+    return f
+
+
 def check_folder(s, text) -> str:
     """A main folder you typed or picked, as a whole path. FolderError says why it can't be one."""
     f = str(text or "").strip().strip('"')
@@ -52,7 +72,7 @@ def check_folder(s, text) -> str:
     if os.path.splitdrive(f)[1].strip("\\/") == "" or p == _norm(Path(f).anchor):
         raise FolderError("That's a whole drive. Choose or type a folder on it, like D:\\Uni\\Semester 5.")
     env = os.environ.get
-    if any(_in(p, d) for d in (env("SystemRoot"), env("ProgramFiles"), env("ProgramFiles(x86)"), env("ProgramW6432"), env("ProgramData")) if d):
+    if system_folder(p):
         raise FolderError("That folder belongs to Windows or to other programs. Choose one of your own.")
     if _in(p, app_dir()) or _in(_norm(app_dir()), f):
         raise FolderError("CMS Sync keeps its own settings there. Choose another folder.")
@@ -66,7 +86,7 @@ def check_folder(s, text) -> str:
         raise FolderError("That folder has all kinds of files. Choose or type a folder inside it, like “Semester 5”.")
     exports = toolbox.folder(s)
     if _in(p, exports) or _in(_norm(exports), f):
-        raise FolderError("The AI toolbox puts its copies there, and they would be taken for course files. Choose another folder.")
+        raise FolderError("Export puts its copies there, and they would be taken for course files. Choose another folder.")
     return f
 
 

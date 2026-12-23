@@ -21,7 +21,7 @@ from pathlib import Path
 
 from . import layout, notes, office, pairs
 from . import rules as R
-from .errors import plain
+from .errors import Said, plain
 from .store import app_dir
 from .sync import BUNDLE_DIR, OLD_DIR, sha256_file
 
@@ -40,7 +40,7 @@ _cancel = threading.Event()
 _start = threading.Lock()
 
 
-class BundleError(ValueError):
+class BundleError(Said, ValueError):
     """The bundle can't be made; the text is shown to the student."""
 
 
@@ -332,7 +332,7 @@ def _work(s, db, sy, key: str, use: list[dict], left: list, names: dict, dest: P
         notes.publish(db, dest, data, sha256_file)
         job.update(path=str(dest), pages=pages, big=pages > MANY_PAGES or len(data) > BIG)
     except BundleError as e:
-        job["error"] = str(e)
+        job["error"] = e.text
     except PermissionError:
         job["error"] = "The older bundle is open in another program. Close it and try again."
     except MemoryError:
@@ -361,7 +361,7 @@ def _make(s, db, sy, key: str, use: list[dict], left: list, names: dict, name: s
         except Exception as e:                      # this file only: the others go in
             while len(w.pages) > before:
                 del w.pages[len(w.pages) - 1]
-            left.append((f, str(e) if isinstance(e, BundleError) else "damaged, or not a normal PDF"))
+            left.append((f, e.text if isinstance(e, BundleError) else "damaged, or not a normal PDF"))
             print(f"[bundle] {f['title']}: {type(e).__name__}: {e}")
         job["done"] += 1
     if _cancel.is_set():
@@ -388,7 +388,7 @@ def _content(s, db, f: dict, noted: set, marked: bool) -> tuple[bytes, list[int]
     row = db.one("SELECT local_path FROM items WHERE content_id=?", (f["id"],))
     p = _here(s, row and row["local_path"])
     if p is None:
-        raise BundleError("not on your laptop any more")
+        raise BundleError("not on your PC any more")
     pdf = p
     if office.is_office(p):
         for _ in range(60):                         # you're previewing another file right now

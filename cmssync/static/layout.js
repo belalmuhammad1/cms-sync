@@ -29,7 +29,7 @@ function layAsk(){
   LAYP = null;
   $("#layBody").innerHTML = `<p>Files will be saved like <span class="path"><b>${pathHtml(layExample(LAY, layPattern(LAY)))}</b></span></p>
     <label class="row"><input type="radio" name="layHow" value="new" checked onchange="layHow()"> <span><b>Apply to new files only</b><br><span class="muted">The files you have stay where they are.</span></span></label>
-    <label class="row"><input type="radio" name="layHow" value="all" onchange="layHow()"> <span><b>Reorganize my existing files too</b><br><span class="muted">You see every move first. Nothing moves until you agree.</span></span></label>
+    <label class="row"><input type="radio" name="layHow" value="all" onchange="layHow()"> <span><b>Reorganise my existing files too</b><br><span class="muted">You see every move first. Nothing moves until you agree.</span></span></label>
     <div id="layMoves"></div>`;
   layHow(); $("#layModal").classList.add("show");
 }

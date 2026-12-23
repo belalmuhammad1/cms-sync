@@ -23,42 +23,63 @@ function loadPdfLib(){          // only when the first PDF is shown; comes with 
 // ----------------------------------------------------------- the panel
 function openPreview(id, side = null){ closeSide(true); sideId = side; if (id !== prevId) prevOld = null; if (id !== prevAim?.id) prevAim = null; prevId = id; prevKey = ""; refreshPreview(); }
 function closePreview(){ closeSide(true); sideId = null; prevId = prevOld = prevAim = null; refreshPreview(); renderFilesTable(); }
-function fullButton(){
-  const b = $("#pvFull"), on = isFull(); if (!b) return;
-  b.innerHTML = icon(on ? "minimize-2" : "maximize-2"); b.title = on ? "Back to the list (Esc)" : "Expand"; b.setAttribute("aria-label", b.title);
+// roughly how long it takes to read: about a minute a page. Said as an estimate everywhere
+const readTime = n => `<span title="A rough estimate: about one minute a page">${n} page${n > 1 ? "s" : ""}, about ${n < 10 ? n : Math.round(n / 5) * 5} min</span>`;
+const whereIs = i => [courseLabel(i.course_key), i.week && weekLabel(i.week), onLaptop(i) ? "on your PC" : "not downloaded yet"].filter(Boolean).join(" · ");
+function fullButton(){           // the solution of a sheet, or any other file next to this one
+  const b = $("#pvPair"), i = fileOf(prevId); if (!b || !i) return;
+  const p = partnersOf(i)[0]; b.innerHTML = `${icon("columns-2")} ${sideId ? "Close side by side" : p ? "Show " + (/sol/i.test(p.title) ? "solution" : "sheet") : "Side by side…"}`; b.title = pairHint(i);
+}
+function openFull(id){           // double click, or “Open full view”
+  const i = fileOf(id); if (!i) return;
+  if (tab !== "files") showFile(id); else if (prevId !== id) openPreview(id);
+  selectRow(id);
+  if (onLaptop(i) && readable(i)) setFull(true); else if (onLaptop(i)) openFile(id);
 }
 function refreshPreview(){       // draws again only if that file changed
   const box = $("#prev"), i = ITEMS.find(x => x.content_id === prevId);
   if (!i) finishNote(V);           // before it's hidden: a text note is measured on the screen
-  box.hidden = !i; $("#t-files").classList.toggle("withprev", !!i);
+  if (box.hidden === !!i){           // the list gets narrower or wider: the file you clicked stays where it is on the screen
+    const row = $("#filesTable tr.sel"), y = row?.getBoundingClientRect().top;
+    box.hidden = !i; $("#t-files").classList.toggle("withprev", !!i); weekSpan();
+    if (row) $("main").scrollBy({top: row.getBoundingClientRect().top - y, behavior: "instant"});
+  }
   if (!i){ closeSide(true); sideId = null; prevRun++; prevKey = ""; closePdf(); setFull(false); box.innerHTML = ""; return; }
   const key = [i.content_id, i.status, i.local_path, i.changed_at, i.plan_name, i.plan_folder].join("|");
   if (sideId && !fileOf(sideId)) closeSide();
-  $("#pbtns") && ($("#pbtns").innerHTML = fileButtons(i));
+  if ($("#pbtns") && prevKey.startsWith(i.content_id + "|")){ $("#pbtns").innerHTML = fileButtons(i); $("#pstudy").innerHTML = $("#pstudy2").innerHTML = studyBtn(i); }
   if (key === prevKey) return;
   closePdf();
+  const detWas = $("#pdet")?.hidden === false;
   prevKey = key; const run = ++prevRun, here = onLaptop(i), tool = (id, ic, title, js) => `<button id="${id}" title="${title}" aria-label="${title}" onclick="${js}">${icon(ic)}</button>`;
-  box.innerHTML = `<div class="phead"><span>${icon(fileIcon(i.ext))}</span><b>${esc(i.title)}</b>
-      ${here ? `<button id="pvPair" title="${esc(pairHint(i))}" aria-label="Side by side" onclick="sideButton()">${icon("columns-2")}</button>` : ""}<span id="pexpand" hidden>${tool("pvFull", "maximize-2", "Expand", "setFull(!isFull())")}</span>${tool("pvClose", "x", "Close", "closePreview()")}</div>
-    <div class="meta pmeta">${badge(i)} ${courseTag(i.course_key)}</div>
-    <div class="ptools" id="ptools" hidden>
+  box.innerHTML = `<div class="phead"><button class="btn" id="pvBack" title="Back to the list (Esc)" onclick="setFull(false)">${icon("chevron-left")} Back</button>
+      <div class="ptitle"><b title="${esc(i.title)}">${esc(i.title)}</b><div class="pmeta" title="${esc((here ? "In your folder: " : "Goes to: ") + relPath(i))}">${esc(whereIs(i))}</div></div>
+      ${newTag(i)}${uiStatus(i)[0] === "have" ? "" : badge(i)}
+      ${here ? `<button class="btn fullonly" id="pvPair" onclick="sideButton()"></button>` : ""}<span class="fullonly" id="pstudy2">${studyBtn(i)}</span>
+      <span id="pbtns" class="pbtns"></span>
+      <span id="pexpand" class="sideonly" hidden><button class="btn primary" id="pvFull" onclick="setFull(true)">Open full view</button></span>
+      <button class="fullonly" title="More" aria-label="More for ${esc(i.title)}" aria-haspopup="menu" aria-expanded="false" onclick="popMenu(this,FILE_MENU)">${icon("ellipsis")}</button>
+      <button class="sideonly" title="Close (Esc)" aria-label="Close the preview" onclick="closePreview()">${icon("x")}</button></div>
+    <div class="pbar"><div class="ptools" id="ptools" hidden>
       ${tool("pvThumbs", "panel-left", "Page thumbnails", "toggleThumbs()")}<i></i>
       ${tool("pvPrev", "chevron-up", "Previous page (←)", "V.viewer.previousPage()")}${tool("pvNext", "chevron-down", "Next page (→)", "V.viewer.nextPage()")}
       <input type="number" id="pvPage" min="1" aria-label="Page" onchange="goPage(+this.value)"><span class="num muted" id="pvCount"></span><i></i>
       ${tool("pvOut", "zoom-out", "Zoom out (−)", "V.viewer.decreaseScale()")}<span class="num" id="pvZoom"></span>${tool("pvIn", "zoom-in", "Zoom in (+)", "V.viewer.increaseScale()")}
       ${tool("pvWidth", "move-horizontal", "Fit width", "fit('page-width')")}${tool("pvFit", "scan", "Fit page", "fit('page-fit')")}<i></i>
-      ${tool("pvFind", "search", "Search in this file (Ctrl+F)", "openFind()")}</div>
+      ${tool("pvFind", "search", "Search in this file (Ctrl+F)", "openFind()")}</div>${noteBar()}</div>
     <div class="pfind" id="pfind" hidden><input type="text" id="pvQuery" placeholder="Search in this file…" aria-label="Search in this file"><span class="num muted" id="pvHits" aria-live="polite"></span>
       ${tool("pvUp", "chevron-up", "Previous match (Shift+Enter)", "findNext(true)")}${tool("pvDown", "chevron-down", "Next match (Enter)", "findNext(false)")}${tool("pvNoFind", "x", "Close the search (Esc)", "closeFind()")}</div>
-    ${noteBar()}
     <div class="pnote" id="pbanner" hidden></div>
     <div class="pnote" id="pnote" hidden></div>
-    <div class="pbody"><div id="pthumbs" hidden></div>
-      <div class="pview" id="pview">${here ? `<span class="muted">Loading…</span>` : empty("download", uiStatus(i)[1], i.remote_size != null ? fmtSize(i.remote_size) + " on the CMS" : "Not on your laptop")}</div><div id="pside" hidden></div></div>
-    <div class="pbtns" id="pbtns">${fileButtons(i)}</div>
-    <details ${innerHeight > 760 ? "open" : ""}><summary>Details</summary><dl id="pinfo"><dt>CMS</dt><dd>${esc([i.category, weekLabel(i.week)].filter(Boolean).join(" · "))}</dd>
+    <div class="pbody"><div id="pleft"><b>${esc(i.title)}</b> <span class="muted">· you can write on this one</span></div><div id="pthumbs" hidden></div>
+      <div class="pview" id="pview">${here ? `<span class="muted">Loading…</span>` : empty("download", uiStatus(i)[1], (i.remote_size != null ? fmtSize(i.remote_size) + " on the CMS" : "Not on your PC") + (canDownload(i) ? `<br><br><button class="btn primary" onclick="itemAct('${i.content_id}','download')">Download</button>` : ""))}</div><div id="pside" hidden></div></div>
+    <div id="pfoot" class="sideonly">${tool("pfPrev", "chevron-up", "Previous page (←)", "V.viewer.previousPage()")}${tool("pfNext", "chevron-down", "Next page (→)", "V.viewer.nextPage()")}<span class="grow" id="pfPage"></span>
+      <span id="pstudy">${studyBtn(i)}</span><button title="More" aria-label="More for ${esc(i.title)}" aria-haspopup="menu" aria-expanded="false" onclick="popMenu(this,FILE_MENU)">${icon("ellipsis")}</button></div>
+    <div id="pdet" ${detWas ? "" : "hidden"}><dl id="pinfo"><dt>CMS</dt><dd>${esc([i.category, weekLabel(i.week)].filter(Boolean).join(" · "))}</dd>
       ${i.description ? `<dt>Note</dt><dd>${esc(i.description)}</dd>` : ""}
-      <dt>${here ? "Where" : "Goes to"}</dt><dd class="path">${pathHtml(relPath(i))}</dd></dl></details>`;
+      <dt>${here ? "Where" : "Goes to"}</dt><dd>${pathHtml(relPath(i))}</dd>${planReason(i) ? `<dt>Name</dt><dd>${esc(planReason(i))}</dd>` : ""}
+      ${i.seen || i.seen_app ? `<dt>Opened</dt><dd>${[i.seen && "on the CMS", i.seen_app && "here, " + new Date(i.seen_app*1000).toLocaleDateString([], {dateStyle: "medium"})].filter(Boolean).join(" · ")}</dd>` : ""}</dl></div>`;
+  $("#pbtns").innerHTML = fileButtons(i); $("#pfPrev").hidden = $("#pfNext").hidden = true;
   fullButton();                    // drawn again while it fills the window
   $("#pvQuery").addEventListener("input", () => { clearTimeout(prevTimer); prevTimer = setTimeout(() => sendFind(""), 250); });
   $("#pvQuery").addEventListener("keydown", e => {
@@ -71,6 +92,7 @@ const isFull = () => $("#prev").classList.contains("full");
 function setFull(on){            // fills the whole app window; Esc goes back
   if (on === isFull()) return;
   if (!on && sideId){ sideWasFull = true; closeSide(); }
+  if (!on && noteTool) setTool(noteTool);         // writing is only in the full view
   $("#prev").classList.toggle("full", on); document.body.classList.toggle("reading", on);
   fullButton();
   if (on) V?.box.focus();
@@ -111,15 +133,20 @@ async function showPicture(url, label, now, into = "#pview"){
 }
 
 // ----------------------------------------------------------- PowerPoint and Word
+const officeApp = ext => /^\.pp/.test(ext) ? "PowerPoint" : /^\.xl/.test(ext) ? "Excel" : "Word";
+const noOffice = ext => `Showing it here as a PDF needs Microsoft ${officeApp(ext)}. “Open” works without it, in any program that can read it.`;
 async function showOffice(i, info, now){
   const id = i.content_id;
   let picture = true;
   try { await showPicture(`/api/items/${id}/thumb`, "First page of " + i.title, now); } catch(e){ picture = false; }
   if (!now()) return;
-  if (!picture) $("#pview").innerHTML = empty(fileIcon(i.ext), `${esc(i.ext.slice(1).toUpperCase())} file`, "Windows has no picture of this one.");
+  if (!picture && !info.can_convert){
+    $("#pview").innerHTML = empty(fileIcon(i.ext), "Can't be shown here without Microsoft Office", `“Open” works in any program that can read it.<br><br>${openBtn(id)}`); return;
+  }
+  if (!picture) $("#pview").innerHTML = empty(fileIcon(i.ext), `${esc(i.ext.slice(1).toUpperCase())} file`, "Press “Preview as PDF” to see it here.");
   const n = $("#pnote"); n.hidden = false;
   n.innerHTML = converting.has(id) ? `<span class="spin">${icon("refresh-cw")}</span> Office is making a PDF of it…`
-    : openBtn(id) + (info.can_convert ? `<button class="btn" onclick="previewAsPdf('${id}')">Preview as PDF</button>` : "");
+    : openBtn(id) + (info.can_convert ? `<button class="btn" onclick="previewAsPdf('${id}')">Preview as PDF</button>` : `<span class="muted">${noOffice(i.ext)}</span>`);
 }
 async function previewAsPdf(id){  // Office works in the background; you can go on with other files
   const title = ITEMS.find(x => x.content_id === id)?.title, again = () => { if (prevId === id){ prevKey = ""; refreshPreview(); } };
@@ -213,7 +240,8 @@ function rememberView(id, {page, opened}){
 function showTools(){
   const v = V; if (!v?.ready || !$("#pvPage")) return;
   if (document.activeElement !== $("#pvPage")) $("#pvPage").value = v.page;
-  $("#pvPrev").disabled = v.page <= 1; $("#pvNext").disabled = v.page >= v.doc.numPages;
+  $("#pvPrev").disabled = $("#pfPrev").disabled = v.page <= 1; $("#pvNext").disabled = $("#pfNext").disabled = v.page >= v.doc.numPages;
+  $("#pfPrev").hidden = $("#pfNext").hidden = false; $("#pfPage").innerHTML = `<span class="num">Page ${v.page} of ${v.doc.numPages}</span> · <span class="num">${readTime(v.doc.numPages)}</span>`;
   $("#pvZoom").textContent = Math.round(v.viewer.currentScale * 100) + "%";
   $("#pvWidth").classList.toggle("on", v.viewer.currentScaleValue === "page-width"); $("#pvFit").classList.toggle("on", v.viewer.currentScaleValue === "page-fit");
   document.querySelectorAll("#pthumbs .on").forEach(b => b.classList.remove("on"));

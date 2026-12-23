@@ -179,7 +179,8 @@ def _recap(s, items: list[dict], now: dt.datetime, visiting: bool) -> str:
 # ---------------------------------------------------------------- the two lines
 
 def lines(s, db, deadlines: list[dict], since: float | None, visiting: bool, dbs: list, now: dt.datetime | None = None) -> dict | None:
-    """{main, sub, go}: go says where a click leads (course, deadline, file or news), or None."""
+    """{main, sub, go, maybe course}: go says where a click leads (course, deadline, file or news), or None;
+    course is the one whose tag stands next to the line."""
     if s.sem()["archived"] or not s["username"]:
         return None
     now = now or dt.datetime.now()
@@ -203,7 +204,7 @@ def _main(s, who, label, items, of, exams, due, since, now) -> dict:
         return {"main": _first(f"{who}, {what}" if who else what) + f" is {_in_days(days)}{rest}", "go": {"course": e["course_key"]}}
     if due and due[0][0] <= DEADLINE_DAYS:
         days, d = due[0]
-        return {"main": _first(f"{label(d['course_key'])} {d['title']}".strip()) + f" is due {_in_days(days)}.", "go": {"deadline": d["id"]}}
+        return {"main": _first(d["title"]) + f" is due {_in_days(days)}.", "course": d["course_key"], "go": {"deadline": d["id"]}}
     again = sorted((i for i in items if i["studied"] and i["recheck"]), key=lambda i: -i["recheck"])
     if again:
         more = len(again) - 1
@@ -242,7 +243,7 @@ def _sub(s, label, items, of, exams, visiting, dbs, now) -> str:
         mine = of(key)
         done = sum(bool(i["studied"]) for i in mine)
         if mine and label(key):
-            progress = f"{label(key)}: {done}/{len(mine)} studied — {100 * done // len(mine)}%"
+            progress = f"{label(key)}: {done}/{len(mine)} studied — {int(100 * done / len(mine) + 0.5)}%"
         if progress and exams[0][0] <= EXAM_SOON:
             return progress
     if s["greet_streak"] and (n := streak(dbs, now)) >= 2:

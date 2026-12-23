@@ -14,6 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT), str(ROOT / "tools")]
 import check_build  # noqa: E402
+from PyInstaller.archive.readers import CArchiveReader  # noqa: E402
 import release_zip  # noqa: E402
 import version_info  # noqa: E402
 
@@ -36,8 +37,10 @@ def main() -> int:
     wrong = [n for n, p in want.items() if n not in files or unix(files[n].read_bytes()) != unix(p.read_bytes())]
     private = [n for n in files if check_build.PRIVATE_FILE.search(n)]
     texts, numbers = check_build.details(app / "CMSSync.exe")
-    if wrong or private or texts != version_info.TEXTS or numbers != [version_info.NUMBERS] * 2:
-        print("BAD the folder:", wrong, private, texts, numbers)
+    exe = CArchiveReader(str(app / "CMSSync.exe"))
+    bad = check_build.unwanted([*files, *exe.open_embedded_archive(next(n for n in exe.toc if n.lower().startswith("pyz"))).toc])
+    if wrong or private or bad or texts != version_info.TEXTS or numbers != [version_info.NUMBERS] * 2:
+        print("BAD the folder:", wrong, private, bad, texts, numbers)
         return 1
     pack = ROOT / "dist" / "CMSSync-folder.zip"
     with zipfile.ZipFile(pack, "w", zipfile.ZIP_DEFLATED) as z:

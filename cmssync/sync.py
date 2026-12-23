@@ -21,12 +21,12 @@ import time
 import uuid
 from pathlib import Path
 
-from . import backup, deadlines
+from . import backup, deadlines, found
 from . import folders as F
 from . import layout as L
 from . import rules as R
 from .cms import CMSClient, Course, Item, LoginError, parse_items, parse_course_name
-from .errors import plain
+from .errors import Refused, plain
 from .store import DB, Settings, load_password, season_of
 
 OLD_DIR = "_Old versions"
@@ -67,7 +67,7 @@ def _unique(path: Path) -> Path:
         i += 1
 
 
-class Stopped(RuntimeError):
+class Stopped(Refused):
     """A check that can't go on, with a message for the student."""
 
 
@@ -86,7 +86,7 @@ class Syncer:
         self.cancel = share.cancel if share else threading.Event()      # "Cancel" on a bulk download
         self._pages: dict[str, str] = {}      # course pages fetched while picking folders
         self.progress = share.progress if share else {"running": False, "step": "", "done": 0, "total": 0,
-                                                      "error": "", "summary": None}
+                                                      "error": "", "summary": None, "found": []}
 
     # ------------------------------------------------------------ helpers
 
@@ -110,7 +110,7 @@ class Syncer:
     def root(self) -> Path:
         r = self.settings["root_folder"]
         if not r:
-            raise RuntimeError("Choose your main folder first (Settings).")
+            raise Refused("Choose your main folder first (Settings).")
         if self.folder_gone():      # everything that writes files asks here first: it's never made again
             raise FolderGone(f"{r} wasn't found. Did you rename or move it?")
         return Path(r)
@@ -693,7 +693,7 @@ class Syncer:
     def run(self, download: bool = True) -> dict:
         if not self.lock.acquire(blocking=False):
             return {"error": "A check or download is already running.", "busy": True}
-        run_id = uuid.uuid4().hex[:8]
+        run_id, began, first = uuid.uuid4().hex[:8], time.time(), not self.settings["last_sync"]
         waiting_before = self._waiting_ids()
         summary = {"new": 0, "updated": 0, "review": 0, "same": 0, "errors": 0, "files": []}
         p = self.progress
@@ -739,13 +739,18 @@ class Syncer:
             self.settings["last_sync"] = time.time()
             # files that started waiting in this check (with Auto off nothing counts as "new")
             summary["fresh"] = len(self._waiting_ids() - waiting_before)
+            files = found.collect(self.db, began, run_id)
+            names = {k: v.get("folder") or v.get("code") or k for k, v in self.settings["courses"].items()}
+            summary.update(first=first, found=[f["id"] for f in files], counts=found.counts(files),
+                           text=found.say(files, names, summary["review"], summary["errors"]))
+            p["found"] = summary["found"]           # kept until the next check, also after a download
             p["summary"] = summary
             if self.on_finished:
                 self.on_finished(summary)
             return summary
         except (LoginError, Stopped) as e:
-            p["error"] = str(e)
-            return {"error": str(e)}
+            p["error"] = e.text
+            return {"error": e.text}
         except Exception as e:  # keep the app alive, show the problem in the UI
             p["error"] = plain(e)
             return {"error": p["error"]}
@@ -962,7 +967,7 @@ class Syncer:
                         self.db.update_item(cid, error=plain(e))
                 p["done"] = i + 1
         except (LoginError, FolderGone) as e:
-            p["error"] = str(e)
+            p["error"] = e.text
         except Exception as e:
             p["error"] = plain(e)
         finally:

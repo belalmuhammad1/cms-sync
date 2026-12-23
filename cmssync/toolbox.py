@@ -17,6 +17,7 @@ import math
 import os
 import re
 import shutil
+import tempfile
 import threading
 import uuid
 import xml.etree.ElementTree as ET
@@ -30,7 +31,7 @@ from .errors import plain
 from .search import tidy
 from .store import app_dir
 
-TOOLS = ("zip", "pdf", "text", "folder")
+TOOLS = ("zip", "pdf", "text", "folder", "one")       # one: a single PDF for yourself (bundle.py), never recommended for an AI
 MB = 1024 * 1024
 # What each AI takes: one PDF (pages, MB), one text file (characters), how many files. Estimates from published limits,
 # on the low side so there's room for the question and the answer. You can change the numbers in Settings.
@@ -38,16 +39,16 @@ MB = 1024 * 1024
 AIS = {
     "gemini_free": {"name": "Gemini (free)", "pages": 40, "mb": 20, "chars": 60_000, "files": 10, "use": ["text"], "zip": "Gemini doesn't accept zip files",
                     "why": "The free plan reads little at a time (32k context) and text takes the least room. Give it one or two parts per chat."},
-    "gemini_plus": {"name": "Gemini (Google AI Plus)", "pages": 150, "mb": 40, "chars": 250_000, "files": 10, "use": ["text", "pdf"], "zip": "Gemini doesn't accept zip files",
-                    "why": "Text fits the most into its 128k context. Use the PDF parts when the pictures matter."},
+    "gemini_plus": {"name": "Gemini (Google AI Plus)", "pages": 150, "mb": 40, "chars": 250_000, "files": 10, "use": ["pdf", "text"], "zip": "Gemini doesn't accept zip files",
+                    "why": "PDFs keep the pictures and diagrams. Much more fits as text, when a course is too long for its 128k context."},
     "gemini_pro": {"name": "Gemini (Google AI Pro / Ultra / AI Studio)", "pages": 900, "mb": 80, "chars": 1_500_000, "files": 10, "use": ["pdf"], "zip": "Gemini doesn't accept zip files",
                    "why": "It reads whole PDFs, pictures included, and there's room for a lot (1M context)."},
     "chatgpt_free": {"name": "ChatGPT (free)", "pages": 200, "mb": 50, "chars": 400_000, "files": 3, "use": ["text"], "zip": "ChatGPT often can't open zip files",
                      "why": "Free users can upload only 3 files a day, and text fits the most into them."},
-    "chatgpt_paid": {"name": "ChatGPT (paid)", "pages": 300, "mb": 100, "chars": 1_000_000, "files": 10, "use": ["text", "pdf"], "zip": "ChatGPT often can't open zip files",
-                     "why": "Text fits the most. Use the PDF parts when the pictures matter."},
-    "claude": {"name": "Claude", "pages": 100, "mb": 30, "chars": 400_000, "files": 20, "use": ["pdf"], "zip": "",
-               "why": "It reads the pages with their pictures, and up to 20 files at once."},
+    "chatgpt_paid": {"name": "ChatGPT (paid)", "pages": 300, "mb": 100, "chars": 1_000_000, "files": 10, "use": ["pdf", "text"], "zip": "ChatGPT often can't open zip files",
+                     "why": "PDFs keep the pictures and diagrams. The text version fits more, when a course is very long."},
+    "claude": {"name": "Claude", "pages": 100, "mb": 30, "chars": 400_000, "files": 20, "use": ["zip", "pdf"], "zip": "",
+               "why": "It unpacks the zip and reads the files in it. If your Claude chat can't open zips, use the PDF parts."},
     "notebooklm": {"name": "NotebookLM", "pages": 500, "mb": 100, "chars": 2_500_000, "files": 50, "use": ["folder"], "zip": "NotebookLM doesn't accept zip files",
                    "why": "With separate files its answers name the file they come from. With more than 50, the smallest of a week are merged."},
 }
@@ -109,8 +110,34 @@ def documents() -> Path:
     return Path.home() / "Documents"
 
 
-def folder(s) -> Path:
-    return Path(s["exports_folder"]) if s["exports_folder"] else documents() / "CMS Sync exports"
+def folder(s, key: str = "") -> Path:
+    """Where exports go: the folder from Settings. key: of this course, so the one you chose for it on the Export page, or chose last."""
+    to = s["export_to"] or {}
+    mine = (to.get("courses", {}).get(key) or to.get("last")) if key else ""
+    return Path(mine or s["exports_folder"]) if mine or s["exports_folder"] else documents() / "CMS Sync exports"
+
+
+def save_to(s, key: str, path=None) -> Path:
+    """"Change…" on the Export page: for this course, and for the others where you didn't choose one. No path: back to the one in Settings."""
+    to = s["export_to"] or {}
+    courses = {k: v for k, v in to.get("courses", {}).items() if k != key}
+    if path:
+        path = check_folder(s, path)
+        writable(Path(path))
+        s["export_to"] = {"last": path, "courses": {**courses, key: path}}
+    else:
+        s["export_to"] = {"last": "", "courses": courses}
+    return folder(s, key)
+
+
+def writable(d: Path):
+    """Can files be made there? Tried with an empty one, that's gone again at once."""
+    try:
+        d.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryFile(dir=d):
+            pass
+    except OSError:
+        raise BundleError(f"CMS Sync can't save files in {d}. Is the drive there, and are you allowed to write in it? Choose another folder.")
 
 
 def check_folder(s, text) -> str:
@@ -125,6 +152,15 @@ def check_folder(s, text) -> str:
         root = sem.get("root_folder")
         if root and (os.path.normcase(f) + os.sep).startswith(os.path.normcase(os.path.normpath(root)).rstrip(os.sep) + os.sep):
             raise BundleError("That's inside a semester's folder. Choose one outside it, so the copies aren't taken for course files.")
+    from . import firstrun                          # it uses this module too
+    p = firstrun._norm(f)
+    for sem in s.data["semesters"].values():        # also through a link
+        if sem.get("root_folder") and firstrun._in(p, sem["root_folder"]):
+            raise BundleError("That's inside a semester's folder. Choose one outside it, so the copies aren't taken for course files.")
+    if firstrun.system_folder(p):
+        raise BundleError("That folder belongs to Windows or to other programs. Choose one of your own.")
+    if firstrun._in(p, app_dir()):
+        raise BundleError("CMS Sync keeps its own data there. Choose another folder.")
     return f
 
 
@@ -145,18 +181,26 @@ def _remember(path: Path, names: list[str] | None):
     tmp.replace(app_dir() / "exports.json")
 
 
-def target(s, sy, key: str, what: str) -> tuple[Path, bool]:
-    """(the folder of this export, whether an earlier one of ours is there)."""
+def target(s, sy, key: str, what: str, both: bool = False) -> tuple[Path, bool]:
+    """(the folder of this export, whether something with that name is there). both: keep that, and take the next free number."""
     what = R.safe_name(str(what or "").strip()) if re.search(r"\w", str(what or "")) else "Export"
     name = R.safe_name(f"{sy.course_label(key)} - {what[:40]}")[:80].strip(" .")
-    ours, i = {os.path.normcase(x["path"]) for x in _made()}, 1
+    i = 1
     while True:
-        p = folder(s) / (f"{name} ({i})" if i > 1 else name)
-        if not p.exists() or not any(p.iterdir() if p.is_dir() else [1]):
+        p = folder(s, key) / (f"{name} ({i})" if i > 1 else name)
+        if len(str(p)) > 180:
+            raise BundleError("That folder's path is too long for Windows. Choose a shorter one.")
+        if not p.exists() or p.is_dir() and not any(p.iterdir()):
             return p, False
-        if os.path.normcase(str(p)) in ours:
+        if p.is_dir() and not both:
             return p, True
         i += 1
+
+
+def pdf_name(text) -> str:
+    """The name you typed for the one PDF, as a file name; "" for the automatic one."""
+    name = re.sub(r"\.pdf$", "", str(text or "").strip(), flags=re.I)
+    return R.safe_name(name)[:80].strip(" .") if re.search(r"\w", name) else ""
 
 
 def _trash(path: str):
@@ -208,7 +252,7 @@ def choices(s, key: str, new: dict | None = None, reset: bool = False) -> dict:
         mine.pop(key, None)
         s["toolbox"] = mine
     elif new is not None:
-        keep = {k: new[k] for k in ("exam", "from", "to", "none", "kinds", "ai", "pages", "mb", "chars", "files", "per", "notes", "tools") if k in new}
+        keep = {k: new[k] for k in ("exam", "from", "to", "none", "kinds", "ai", "pages", "mb", "chars", "files", "per", "notes", "marked", "tools", "one") if k in new}
         if len(json.dumps(keep)) > 2000:
             raise BundleError("Those choices can't be saved.")
         if new.get("ai") == "custom":
@@ -298,14 +342,14 @@ def _picked(listed: list[dict], ids, how: str) -> tuple[list[dict], list[tuple[d
     return bundle.choose(in_order(listed), ids, fine=FINE.get(how))
 
 
-def estimate(listed: list[dict], ids, tools, lim: dict, per: int = 1, known: dict | None = None) -> dict:
+def estimate(listed: list[dict], ids, tools, lim: dict, per: int = 1, known: dict | None = None, marked: bool = False) -> dict:
     """What each of the chosen tools would make. PDFs can get a bit shorter: empty pages are left out.
     known: characters in the files that Search has read."""
     pages, room, chars, most = lim["pages"], _room(lim["size"]), lim["chars"], lim["files"]
 
     def words(f): return (known or {}).get(f["id"], _length(f) * TEXT_PAGE)
     use, left = _picked(listed, ids, "copy")
-    out: dict = {"copy": None, "pdf": None, "text": None, "folder": None,
+    out: dict = {"copy": None, "pdf": None, "text": None, "folder": None, "one": bundle.estimate(listed, ids, per, marked) if "one" in tools else None,
                  "all": {"files": len(use), "pages": sum(f["pages"] or 0 if f["why"] else _length(f) for f in use), "chars": sum(0 if f["why"] else words(f) for f in use)}}
     if {"zip", "folder"} & set(tools):
         out["copy"] = {"files": len(use), "size": sum(f["size"] for f in use), "left": _left(left)}
@@ -630,24 +674,29 @@ def text_parts(units: list[dict], chars: int, about: str, note: str) -> list[str
 # ---------------------------------------------------------------- making it
 
 def start(s, db, sy, key: str, b: dict) -> dict:
-    """b: {ids, tools, ai (custom: + pages, mb, chars, files), per, notes: files to put in with your notes, what: the exam or weeks, overwrite}"""
+    """b: {ids, tools, ai (custom: + pages, mb, chars, files), per, notes: files to put in with your notes, marked: only the pages you wrote on (one PDF), name: your own for the one PDF, what: the exam or weeks,
+    and if that name is there already: overwrite, or both}"""
     tools = [t for t in TOOLS if t in (b.get("tools") or [])]
     if not tools:
-        raise BundleError("Tick at least one of the four tools.")
+        raise BundleError("Choose at least one thing to make.")
     lim, per = limits(s, b), b.get("per", 1)
     if per not in bundle.PER_PAGE:
         raise BundleError("Choose 1, 2, 4 or 6 slides per page.")
     listed, ids = bundle.files(s, db, key), b.get("ids") or []
     if not _picked(listed, ids, "copy")[0]:
-        raise BundleError("None of these files are on your laptop.")
-    check_folder(s, folder(s))                      # a semester's folder may have been chosen around it since
-    dest, exists = target(s, sy, key, b.get("what"))
+        raise BundleError("None of these files are on your PC.")
+    check_folder(s, folder(s, key))                 # a semester's folder may have been chosen around it since
+    writable(folder(s, key))
+    mine = pdf_name(b.get("name")) if "one" in tools else ""
+    label = sy.course_label(key)
+    alone = mine[len(label):].strip(" -_") if mine.lower().startswith(label.lower()) else mine      # "Course - " is put in front again
+    dest, exists = target(s, sy, key, alone if mine and tools == ["one"] else b.get("what"), bool(b.get("both")))      # only that PDF: its folder is called the same
     if exists and not b.get("overwrite"):
         return {"ok": False, "exists": dest.name}
     if b.get("ask"):
         return {"ok": True}
     bundle.begin(dest.name, len(listed))
-    plan = {"tools": tools, **lim, "per": per, "noted": set(b.get("notes") or []), "dest": dest, "replace": exists}
+    plan = {"tools": tools, **lim, "per": per, "marked": bool(b.get("marked")), "noted": set(b.get("notes") or []), "dest": dest, "replace": exists, "pdf_name": mine}
     threading.Thread(target=_work, args=(s, db, sy, key, listed, ids, plan), daemon=True).start()
     return {"ok": True}
 
@@ -666,12 +715,18 @@ def _work(s, db, sy, key: str, listed: list[dict], ids, plan: dict):
         if not names:
             raise BundleError("Nothing could be made from these files.")
         job["step"] = "Saving…"
+        ours = os.path.normcase(str(dest)) in {os.path.normcase(x["path"]) for x in _made()}
         if plan["replace"] and not all(_remove(x) for x in _made() if os.path.normcase(x["path"]) == os.path.normcase(str(dest))):
             raise PermissionError
         _remember(dest, names)
         for name in names:
             to = dest / name
             to.parent.mkdir(parents=True, exist_ok=True)
+            if plan["replace"] and not ours and to.is_file():       # you said Replace: only what has the same name
+                try:
+                    _trash(str(to))
+                except Exception:
+                    raise PermissionError
             while to.exists():                      # something of yours has that name
                 to = to.with_name(f"{to.stem} (new){to.suffix}")
             os.replace(work / name, to)
@@ -679,9 +734,9 @@ def _work(s, db, sy, key: str, listed: list[dict], ids, plan: dict):
         _remember(dest, names)
         job.update(path=str(dest), made=names)
     except BundleError as e:
-        job["error"] = str(e)
+        job["error"] = e.text
     except PermissionError:
-        job["error"] = "A file of the earlier export is open in another program. Close it and try again."
+        job["error"] = "A file with the same name can't be replaced: it's open in another program, or that drive has no Recycle Bin. Close it, or choose Keep both."
     except MemoryError:
         job["error"] = "That's too much at once. Choose fewer weeks or types."
     except Exception as e:
@@ -709,8 +764,27 @@ def _make(s, db, sy, key: str, listed: list[dict], ids, plan: dict, work: Path):
     elif {"pdf", "text"} & set(tools):
         job["warnings"].append("None of these files could be made into PDF parts or text.")
         job["skipped"] += _left(left)
+    if "one" in tools and not bundle._cancel.is_set():
+        _one(s, db, sy, key, listed, ids, plan, work, plan["pdf_name"] or name)
     if copies and not bundle._cancel.is_set():
         _copies(s, db, sy, key, copies, no_copy, plan, work, name, f"{course} - {what}", note)
+
+
+def _one(s, db, sy, key: str, listed: list[dict], ids, plan: dict, work: Path, name: str):
+    """Everything chosen in one PDF with a contents page and bookmarks: the exam bundle, saved with the exports."""
+    job = bundle.job
+    use, left = bundle.choose(listed, ids, plan["per"], plan["marked"])
+    if not use:
+        job["warnings"].append("None of these files can go into one PDF.")
+        job["skipped"] += _left(left)
+        return
+    job["total"] += len(use)
+    before = job["skipped"]
+    data, pages = bundle._make(s, db, sy, key, use, left, {x["n"]: x["label"] for x in bundle.weeks(listed)}, name, plan["noted"], plan["per"], plan["marked"])
+    job["skipped"] = before + [x for x in job["skipped"] if x not in before]
+    if data is not None:
+        _put(work / f"{name}.pdf", data)
+        job.update(pages=pages, big=pages > bundle.MANY_PAGES or len(data) > bundle.BIG)
 
 
 def reference_note(refs: list[dict]) -> str:
@@ -736,7 +810,7 @@ def _parts(s, db, use: list[dict], plan: dict, work: Path, name: str, about: str
             job["pages_left_out"] += len(seen) - len(keep)
             read_.append({"f": f, "seen": seen})
         except Exception as e:
-            why = str(e) if isinstance(e, BundleError) else "damaged, or not a normal PDF"
+            why = e.text if isinstance(e, BundleError) else "damaged, or not a normal PDF"
             print(f"[toolbox] {f['title']}: {type(e).__name__}: {e}")
             words = ""
             if text and FINE["text"](f):
@@ -769,7 +843,7 @@ def _here(s, db, f: dict) -> Path:
     row = db.one("SELECT local_path FROM items WHERE content_id=?", (f["id"],))
     p = bundle._here(s, row and row["local_path"])
     if p is None:
-        raise BundleError("not on your laptop any more")
+        raise BundleError("not on your PC any more")
     return p
 
 
@@ -924,7 +998,7 @@ def _copies(s, db, sy, key: str, use: list[dict], left: list, plan: dict, work: 
                 p, data, ext = _original(s, db, f, plan["noted"])
                 body = p.read_bytes() if data is None else data
             except (OSError, BundleError) as e:
-                bad.append({"title": f["title"], "why": str(e) if isinstance(e, BundleError) else "open in another program, or gone"})
+                bad.append({"title": f["title"], "why": e.text if isinstance(e, BundleError) else "open in another program, or gone"})
                 continue
             called = free(lambda more: copy_name({**f, "title": _title(f) + more}, ext))
             inside = f"{'00 - Reference' if is_reference(f) else _plural(f)}/{called}"

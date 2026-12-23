@@ -20,11 +20,12 @@ import time
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 
 from . import folders as F
 from . import rules as R
-from . import archive, backup, browsers, bundle, deadlines, firstrun, gaps, greeting, layout, notes, office, pairs, search, shortcuts, theme, toolbox, uninstall, winsched
+from . import archive, backup, browsers, bundle, deadlines, firstrun, gaps, greeting, layout, matcher, notes, office, pairs, paths, search, shortcuts, theme, toolbox, uninstall, winsched
 from .cms import CMSClient, LoginError
 from .errors import plain
 from .semesters import SemesterError, Semesters, count_files, relink, suggest, undo_relink, use_new_folder
@@ -75,7 +76,19 @@ MIN_VISIT = 5
 AWAY = 30 * 60          # seconds not in front: coming back after that is a new visit
 visit: dict = {"began": None, "since": None, "front": None, "last": 0.0, "saved": 0.0,
                "window": False}         # window: the app's own window reports it (else the browser page does)
+no_window = {"on": False}           # the app window couldn't open (desktop.py): the page says what it needs
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+
+
+@app.exception_handler(Exception)
+def unexpected(_: Request, e: Exception):
+    """Whatever nobody expected: plain words for the page, all of it in the log."""
+    return JSONResponse({"error": plain(e)}, status_code=500)
+
+
+@app.exception_handler(RequestValidationError)
+def not_understood(_: Request, e: RequestValidationError):
+    return JSONResponse({"error": "The app didn't understand that request."}, status_code=422)
 
 
 def in_front(now: float | None = None):
@@ -142,13 +155,14 @@ def index():
     # in the page itself: loaded as a separate file, some stayed empty when the app started hidden in the tray
     icons = (STATIC / "icons.svg").read_text(encoding="utf-8").replace('id="', 'id="i-').replace("<svg ", '<svg style="display:none" ', 1)
     return (html.replace("__ICONS__", icons).replace("__TOKEN__", TOKEN).replace("__THEME_CSS__", theme.css())
-            .replace("__THEME__", "light" if settings["theme"] == "light" else "dark"))
+            .replace("__THEME__", settings["theme"]).replace("__SIZE__", settings["text_size"]).replace("__DENSITY__", settings["density"])
+            .replace("__MENU__", "small" if settings["menu_small"] else "wide"))
 
 
 @app.get("/fonts/{name}")
 def font(name: str):
-    path = STATIC / "fonts" / Path(name).name       # .name: nothing outside the fonts folder
-    if path.suffix not in (".woff2", ".ttf") or not path.is_file():
+    path = {p.name: p for p in (STATIC / "fonts").iterdir() if p.suffix in (".woff2", ".ttf")}.get(name)
+    if path is None:
         raise HTTPException(404)
     return FileResponse(path, media_type=f"font/{path.suffix[1:]}")
 
@@ -158,7 +172,7 @@ NO_CACHE = {"Cache-Control": "no-cache"}        # a newer app must not get the o
 
 @app.get("/{name}.js")
 def script(name: str):
-    if name not in ("viewer", "notes", "deadlines", "backup", "semesters", "layout", "search", "pairs", "picker", "bundle", "toolbox", "gaps", "setup", "help"):
+    if name not in ("viewer", "notes", "deadlines", "backup", "semesters", "layout", "search", "pairs", "quick", "picker", "toolbox", "gaps", "setup", "help"):
         raise HTTPException(404)
     return FileResponse(STATIC / f"{name}.js", media_type="text/javascript", headers=NO_CACHE)
 
@@ -169,9 +183,8 @@ PDFJS_TYPES = {".css": "text/css", ".svg": "image/svg+xml", ".gif": "image/gif",
 @app.get("/pdfjs/{name:path}")
 def pdfjs(name: str):
     """pdf.js, bundled with the app: the PDF viewer in the preview panel."""
-    base = (STATIC / "pdfjs").resolve()
-    path = (base / name).resolve()
-    if base not in path.parents or not path.is_file():      # nothing outside the pdfjs folder
+    path = paths.inside(os.path.join(STATIC, "pdfjs", name), STATIC / "pdfjs")
+    if path is None or not path.is_file():
         raise HTTPException(404)
     return FileResponse(path, media_type=PDFJS_TYPES.get(path.suffix, "application/octet-stream"),
                         headers=NO_CACHE)
@@ -259,13 +272,15 @@ def state():
                    "gone": bool(settings["backup_folder"]) and not os.path.isdir(settings["backup_folder"])},
         "daily_time": settings["daily_time"],
         "badge_days": settings["badge_days"],
-        "theme": settings["theme"],
+        "theme": settings["theme"], "text_size": settings["text_size"], "density": settings["density"],
         "browser": settings["browser"],
+        "no_window": no_window["on"] and settings["browser"] == "app",
+        "office": office.installed(),
         "browsers": browsers.installed(),
         "progress": syncer.progress,
         "rules": R.merged_rules(settings["rules"]),
-        "exports": {"folder": str(toolbox.folder(settings)), "chosen": settings["exports_folder"], "intro": settings["toolbox_intro"], "prompts": toolbox.prompts(settings), "own_prompts": settings["ai_prompts"] is not None,
-                    "ai": settings["ai"], "ais": toolbox.ais(settings), "custom": toolbox.custom(settings), "own_limits": bool(settings["ai_limits"])},
+        "exports": {"folder": str(toolbox.folder(settings)), "to": settings["export_to"] or {}, "chosen": settings["exports_folder"], "prompts": toolbox.prompts(settings), "own_prompts": settings["ai_prompts"] is not None,
+                    "ai": settings["ai"] if settings["ai_chosen"] or settings["ai"] != "gemini_free" else "", "ais": toolbox.ais(settings), "custom": toolbox.custom(settings), "own_limits": bool(settings["ai_limits"])},
         "layout": {**layout.current(settings), "classic": layout.classic(layout.current(settings))},
         "default_rules": R.DEFAULT_RULES,
         "placeholders": R.PLACEHOLDERS,
@@ -286,6 +301,7 @@ def items():
     with_ = pairs.partners(db)
     for r in rows:
         r["pairs"] = with_.get(r["content_id"], [])
+        r["kind"] = "solution" if R.is_solution(r["title"] or "") else R.kind_of(r)      # for "By type"
     for r in rows:                              # where a file that isn't here yet will go
         if not r["local_path"] and r["plan_name"]:
             review = "needs" in (r["plan_reason"] or "")
@@ -333,7 +349,7 @@ async def login(req: Request):
     try:
         courses = await asyncio.to_thread(client.courses)
     except LoginError as e:
-        return JSONResponse({"error": str(e)}, status_code=401)
+        return JSONResponse({"error": e.text}, status_code=401)
     except Exception as e:
         return JSONResponse({"error": plain(e)}, status_code=502)
     if b.get("test"):                                   # "Run setup again": nothing is saved before Finish
@@ -363,7 +379,7 @@ async def setup_folder(req: Request):
     try:
         return await asyncio.to_thread(lambda: firstrun.look(firstrun.check_folder(settings, path)))
     except firstrun.FolderError as e:
-        raise HTTPException(400, str(e))
+        raise HTTPException(400, e.text)
 
 
 @app.post("/api/logout")
@@ -378,11 +394,13 @@ def _backup_folder(text) -> str:
     f = (text or "").strip().strip('"')
     if not f:
         return ""
-    f = os.path.normpath(f)
-    if not os.path.isabs(f):
-        raise HTTPException(400, "Type the whole path, like D:\\Backups, or use Browse.")
-    if os.path.normcase(f) == os.path.normcase(settings["backup_folder"]):
+    if os.path.normcase(os.path.normpath(f)) == os.path.normcase(settings["backup_folder"]):
+        f = settings["backup_folder"]
         return f                    # unchanged: if it isn't there any more, it's not made again
+    try:
+        f = firstrun.check_backups(f)
+    except firstrun.FolderError as e:
+        raise HTTPException(400, e.text)
     root = settings["root_folder"]
     taken = [os.path.join(root, c["folder"]) for c in settings["courses"].values() if root and c.get("folder")]
     if os.path.normcase(f) in map(os.path.normcase, taken):
@@ -405,7 +423,7 @@ async def save_settings(req: Request):
                 root = firstrun.check_folder(settings, root)
                 Path(root).mkdir(parents=True, exist_ok=True)
             except firstrun.FolderError as e:
-                raise HTTPException(400, str(e))
+                raise HTTPException(400, e.text)
             except OSError as e:
                 raise HTTPException(400, f"That folder can't be used: {plain(e)}")
         settings["root_folder"] = root
@@ -421,18 +439,16 @@ async def save_settings(req: Request):
         if "ai_limits" in b:
             settings["ai_limits"] = toolbox.clean_limits(b["ai_limits"])
         if b.get("ai") in (*toolbox.AIS, "custom"):
-            settings["ai"] = b["ai"]
+            settings["ai"], settings["ai_chosen"] = b["ai"], True
     except bundle.BundleError as e:
-        raise HTTPException(400, str(e))
+        raise HTTPException(400, e.text)
     if b.get("setup") in firstrun.STEPS:
         settings["setup"] = b["setup"]
-    for k in ("notify_new", "backup_auto"):
+    for k in ("notify_new", "backup_auto", "menu_small"):
         if k in b:
             settings[k] = bool(b[k])
     if isinstance(b.get("help_closed"), list):
         settings["help_closed"] = sorted({x for x in b["help_closed"] if x in HELP_PAGES})
-    if "toolbox_intro" in b:
-        settings["toolbox_intro"] = bool(b["toolbox_intro"])
     for k in ("badge_days",):
         if k in b:
             settings[k] = int(b[k])
@@ -446,7 +462,11 @@ async def save_settings(req: Request):
         if k in b:
             settings[k] = bool(b[k])
     if "theme" in b:
-        settings["theme"] = "light" if b["theme"] == "light" else "dark"
+        settings["theme"] = b["theme"] if b["theme"] in theme.THEMES else "system"
+    if b.get("text_size") in theme.TEXT_SIZES:
+        settings["text_size"] = b["text_size"]
+    if b.get("density") in theme.DENSITIES:
+        settings["density"] = b["density"]
     if "browser" in b:
         choice = str(b["browser"] or "default")
         if choice not in {x["id"] for x in browsers.installed()}:
@@ -511,7 +531,7 @@ def show_window():
 async def browse_folder(req: Request):
     b = await req.json()
     return await asyncio.to_thread(_pick_folder, "Choose where the backups go" if b.get("what") == "backup"
-                                   else "Choose the folder" if b.get("what") == "any" else "Choose your main folder (e.g. D:\\Uni\\Semester 5)")
+                                   else "Choose where the export is saved" if b.get("what") == "export" else "Choose the folder" if b.get("what") == "any" else "Choose your main folder (e.g. D:\\Uni\\Semester 5)")
 
 
 def _pick_folder(title: str):
@@ -533,9 +553,9 @@ def _semester(fn, *a):
         out = fn(*a)
         return out if isinstance(out, dict) else {"ok": True, "id": out}
     except (SemesterError, backup.BackupError) as e:
-        raise HTTPException(400, str(e))
+        raise HTTPException(400, e.text)
     except LoginError as e:
-        return JSONResponse({"error": str(e)}, status_code=401)
+        return JSONResponse({"error": e.text}, status_code=401)
 
 
 @app.post("/api/semesters/start")
@@ -672,9 +692,9 @@ async def backup_now(req: Request):
     try:
         return await asyncio.to_thread(backup.make, settings, bool(b.get("replace")))
     except backup.Foreign as e:         # from before this installation: only replaced if you say so
-        return JSONResponse({"error": str(e), "foreign": True}, status_code=409)
+        return JSONResponse({"error": e.text, "foreign": True}, status_code=409)
     except backup.BackupError as e:
-        raise HTTPException(400, str(e))
+        raise HTTPException(400, e.text)
 
 
 @app.post("/api/backup/inspect")
@@ -683,7 +703,7 @@ async def backup_inspect(req: Request):
     try:
         return await asyncio.to_thread(backup.inspect, str(b.get("path") or ""), settings)
     except backup.BackupError as e:
-        raise HTTPException(400, str(e))
+        raise HTTPException(400, e.text)
 
 
 @app.post("/api/backup/restore")
@@ -693,7 +713,7 @@ async def backup_restore(req: Request):
     if archive.job["running"]:
         raise HTTPException(409, "An archive zip is being made. Try again when it's done.")
     if bundle.job["running"]:
-        raise HTTPException(409, "An exam bundle or AI export is being made. Try again when it's done.")
+        raise HTTPException(409, "An export is being made. Try again when it's done.")
     if syncer.progress["running"]:
         raise HTTPException(409, "A check or download is running. Try again when it's done.")
     try:
@@ -723,7 +743,7 @@ async def uninstall_app(req: Request):
             _start_copy("--delete-data", "--after-pid", str(os.getpid()))
         except OSError as e:
             data = False
-            problems.append(f"the app data: {e.strerror or e}")
+            problems.append(f"the app data: {plain(e)}")
     return {"gone": gone, "problems": problems, "data": data, "program": uninstall.program(), "exe": bool(getattr(sys, "frozen", False)),
             "data_folder": str(app_dir())}
 
@@ -788,7 +808,7 @@ def refresh_courses():
     try:
         return {"courses": syncer.refresh_courses()}
     except LoginError as e:
-        return JSONResponse({"error": str(e)}, status_code=401)
+        return JSONResponse({"error": e.text}, status_code=401)
 
 
 # ---------------------------------------------------------------- rules
@@ -807,10 +827,22 @@ def _diff_rules(full: dict) -> dict:
     return out
 
 
+def _try_rules(new_rules: dict, titles: list[str] | None = None):
+    """A regex rule that would take too long is refused here, before it can hold anything up."""
+    try:
+        R.check_custom(new_rules, [r["title"] or "" for r in db.q("SELECT title FROM items")] if titles is None else titles)
+    except matcher.RuleError as e:
+        raise HTTPException(400, e.text)
+
+
 @app.post("/api/rules/preview")
 async def rules_preview(req: Request):
     b = await req.json()
-    new_rules = _diff_rules(b.get("rules") or {})
+    return await asyncio.to_thread(_preview, _diff_rules(b.get("rules") or {}))
+
+
+def _preview(new_rules: dict) -> list[dict]:
+    _try_rules(new_rules)
     out = []
     before, after = syncer.plans_all(), syncer.plans_all(new_rules)
     for row in db.q("SELECT * FROM items"):
@@ -827,21 +859,28 @@ async def rules_preview(req: Request):
 async def rules_test(req: Request):
     """Try the rules on any title you type, before it ever appears on the CMS."""
     b = await req.json()
-    row = {"title": b.get("title", ""), "category": b.get("category", ""), "week": ""}
-    pl = R.plan(row, b.get("course", ""), _diff_rules(b.get("rules") or {}))
-    syncer.layout_folder(row, pl)
-    return pl.to_dict()
+    row = {"title": str(b.get("title") or "")[:500], "category": b.get("category", ""), "week": ""}
+
+    def work():
+        new_rules = _diff_rules(b.get("rules") or {})
+        _try_rules(new_rules, [row["title"]])
+        pl = R.plan(row, b.get("course", ""), new_rules)
+        syncer.layout_folder(row, pl)
+        return pl.to_dict()
+    return await asyncio.to_thread(work)
 
 
 @app.post("/api/rules")
 async def save_rules(req: Request):
     b = await req.json()
-    if b.get("reset"):
-        settings["rules"] = {}
-    else:
-        settings["rules"] = _diff_rules(b.get("rules") or {})
-    syncer.replan_all()
-    return {"ok": True}
+
+    def work():
+        new_rules = {} if b.get("reset") else _diff_rules(b.get("rules") or {})
+        _try_rules(new_rules)
+        settings["rules"] = new_rules
+        syncer.replan_all()
+        return {"ok": True}
+    return await asyncio.to_thread(work)
 
 
 # ---------------------------------------------------------------- actions
@@ -855,7 +894,7 @@ async def _layout(req: Request, work):
         lay = layout.clean(b.get("layout") or {}, SKIP_DIRS | ({Path(chosen).name} if chosen else set()))
         return await asyncio.to_thread(work, b, lay)
     except (layout.LayoutError, FolderGone) as e:
-        raise HTTPException(409, str(e))
+        raise HTTPException(409, e.text)
 
 
 @app.post("/api/layout/preview")
@@ -941,7 +980,7 @@ def _wrap(fn, *a):
     try:
         return fn(*a)
     except LoginError as e:
-        return JSONResponse({"error": str(e)}, status_code=401)
+        return JSONResponse({"error": e.text}, status_code=401)
     except Exception as e:
         return JSONResponse({"error": plain(e)}, status_code=500)
 
@@ -970,8 +1009,13 @@ def item_unignore(cid: str):
 @app.post("/api/items/{cid}/rename")
 async def item_rename(cid: str, req: Request):
     b = await req.json()
-    return _wrap(syncer.action_rename, cid, b.get("name", ""), b.get("folder", ""),
-                 bool(b.get("remember")), b.get("rule_match", "exact"), b.get("rule_pattern", ""))
+
+    def work():
+        if b.get("remember") and b.get("rule_match") == "regex":
+            _try_rules({"custom": [{"match": "regex", "pattern": b.get("rule_pattern")}]})
+        return _wrap(syncer.action_rename, cid, b.get("name", ""), b.get("folder", ""),
+                     bool(b.get("remember")), b.get("rule_match", "exact"), b.get("rule_pattern", ""))
+    return await asyncio.to_thread(work)
 
 
 @app.post("/api/undo/{aid}")
@@ -988,10 +1032,7 @@ def undo(aid: int):
 
 def _in_root(path: str) -> Path | None:
     """The real path, if it is inside your main folder (the app never shows or opens anything else)."""
-    if not settings["root_folder"] or not path:
-        return None
-    root, p = Path(settings["root_folder"]).resolve(), Path(path).resolve()
-    return p if p == root or root in p.parents else None
+    return paths.inside(path, settings["root_folder"])
 
 
 def _sha(p: Path) -> str:
@@ -1020,7 +1061,7 @@ def _item_file(cid: str, version: str = "") -> Path:
         return p
     row = db.one("SELECT local_path FROM items WHERE content_id=?", (cid,))
     if not row or not row["local_path"]:
-        raise HTTPException(404, "That file isn't on your laptop yet.")
+        raise HTTPException(404, "That file isn't on your PC yet.")
     p = _in_root(row["local_path"])
     if p is None:
         raise HTTPException(403, "Only files inside your main folder can be shown.")
@@ -1087,7 +1128,7 @@ def search_status(everywhere: bool = False):
 
 
 @app.get("/api/items/{cid}/info")
-def item_info(cid: str):
+def item_info(cid: str, pages: bool = False):
     p = _item_file(cid)
     st = p.stat()
     ext = p.suffix.lower()
@@ -1096,6 +1137,12 @@ def item_info(cid: str):
     if view == "office":
         out.update(can_convert=office.can_convert(p), converted=office.cached_pdf(p).is_file())
     out["count"], out["unit"] = office.count(p)
+    if pages and view == "pdf":                 # only when asked: the viewer counts them itself
+        try:
+            from pypdf import PdfReader
+            out["count"], out["unit"] = len(PdfReader(p).pages), "pages"
+        except Exception:                       # damaged or with a password: no count
+            pass
     return out
 
 
@@ -1234,7 +1281,7 @@ async def notes_export(cid: str, req: Request, sha: str = "", overwrite: bool = 
     except PermissionError:
         raise HTTPException(409, "The older copy is open in another program. Close it and export again.")
     except OSError as e:
-        raise HTTPException(500, f"Couldn't write the copy: {e.strerror or e}")
+        raise HTTPException(500, f"Couldn't write the copy: {plain(e)}")
 
 
 # ---------------------------------------------------------------- the exam bundle
@@ -1292,7 +1339,7 @@ async def bundle_start(req: Request):
     try:
         return await asyncio.to_thread(work)
     except bundle.BundleError as e:
-        raise HTTPException(400, str(e))
+        raise HTTPException(400, e.text)
 
 
 @app.post("/api/bundle/cancel")
@@ -1310,14 +1357,14 @@ async def toolbox_start(req: Request):
         key = str(b.get("course") or "")
         s, d, sy = _bundle_course(key)
         if b.get("ask") == "size":
-            return toolbox.estimate(bundle.files(s, d, key), b.get("ids") or [], b.get("tools") or [], toolbox.limits(s, b), b.get("per", 1), search.lengths(s))
+            return toolbox.estimate(bundle.files(s, d, key), b.get("ids") or [], b.get("tools") or [], toolbox.limits(s, b), b.get("per", 1), search.lengths(s), bool(b.get("marked")))
         if b.get("ask"):
             bundle.clear_notes()
         return toolbox.start(s, d, sy, key, b)
     try:
         return await asyncio.to_thread(work)
     except bundle.BundleError as e:
-        raise HTTPException(400, str(e))
+        raise HTTPException(400, e.text)
 
 
 @app.post("/api/toolbox/choices")
@@ -1329,7 +1376,19 @@ async def toolbox_choices(req: Request):
     try:
         return {"ok": True, "last": toolbox.choices(settings, b["course"], b.get("choices"), bool(b.get("reset")))}
     except bundle.BundleError as e:
-        raise HTTPException(400, str(e))
+        raise HTTPException(400, e.text)
+
+
+@app.post("/api/toolbox/folder")
+async def toolbox_folder(req: Request):
+    """{course, path}: save this course's exports there from now on. Without a path: back to the folder from Settings."""
+    b = await req.json()
+    if b.get("course") not in settings["courses"]:
+        raise HTTPException(404, "Unknown course.")
+    try:
+        return {"ok": True, "folder": str(await asyncio.to_thread(toolbox.save_to, settings, b["course"], b.get("path"))), "to": settings["export_to"]}
+    except bundle.BundleError as e:
+        raise HTTPException(400, e.text)
 
 
 @app.get("/api/toolbox/old")
@@ -1343,7 +1402,7 @@ def toolbox_clear():
     try:
         return toolbox.clear()
     except bundle.BundleError as e:
-        raise HTTPException(400, str(e))
+        raise HTTPException(400, e.text)
 
 
 @app.post("/api/bundle/notes/{cid}")
@@ -1363,7 +1422,7 @@ async def bundle_notes(cid: str, req: Request, sha: str = ""):
 
 @app.get("/api/deadlines")
 def deadlines_get():
-    return deadlines.shown(db)
+    return [*deadlines.shown(db), *deadlines.maybe(db)]
 
 
 def _due(text) -> str | None:
@@ -1392,7 +1451,7 @@ async def deadlines_save(req: Request):
     if kind == "exam" and not due:
         raise HTTPException(400, "Choose the exam's date.")
     if b.get("id"):
-        db.x("UPDATE deadlines SET title=?, due=?, course_key=?, edited=1 WHERE id=?", (title, due, course, int(b["id"])))
+        db.x("UPDATE deadlines SET title=?, due=?, course_key=?, edited=1, hidden=CASE WHEN kind='maybe' THEN 0 ELSE hidden END, kind=CASE WHEN kind='maybe' THEN ? ELSE kind END WHERE id=?", (title, due, course, kind, int(b["id"])))
         return {"ok": True, "id": int(b["id"])}
     new = db.x("INSERT INTO deadlines (course_key,title,due,text,kind,source,edited,created) VALUES (?,?,?,'',?,'you',1,?)",
                (course, title, due, kind, time.time()))
@@ -1402,45 +1461,61 @@ async def deadlines_save(req: Request):
 @app.post("/api/deadlines/{did}/delete")
 def deadlines_delete(did: int):
     """Hidden, not removed, so the next check doesn't bring it back and Undo can."""
-    db.x("UPDATE deadlines SET hidden=1 WHERE id=?", (did,))
+    db.x("UPDATE deadlines SET hidden=CASE WHEN kind='maybe' THEN 2 ELSE 1 END WHERE id=?", (did,))
     return {"ok": True}
 
 
 @app.post("/api/deadlines/{did}/restore")
 def deadlines_restore(did: int):
-    db.x("UPDATE deadlines SET hidden=0 WHERE id=?", (did,))
+    db.x("UPDATE deadlines SET hidden=CASE WHEN kind='maybe' THEN 1 ELSE 0 END WHERE id=?", (did,))
     return {"ok": True}
 
 
 def _export(path: str) -> Path | None:
-    """The folder of an export the app made."""
-    return next((Path(x["path"]) for x in toolbox._made() if os.path.normcase(x["path"]) == os.path.normcase(path)), None)
+    """The folder of an export the app made, or a file it made in there."""
+    want = os.path.normcase(path)
+    return next((p for x in toolbox._made() for p in (Path(x["path"]), *(Path(x["path"]) / f for f in x["files"])) if os.path.normcase(str(p)) == want), None)
+
+
+def _special(what: str) -> Path | None:
+    """The app's own folders, by name: their paths come from the settings. Made if they aren't there yet."""
+    root = settings["root_folder"]
+    if what == "backups":
+        return backup.folder(settings)
+    if what == "exports":
+        p = toolbox.folder(settings)
+        p.mkdir(parents=True, exist_ok=True)
+        return p
+    if what == "root" and root:
+        return Path(root)
+    if what in ("old", "inbox") and root:
+        p = Path(root) / (OLD_DIR if what == "old" else INBOX_DIR)
+        if p.parent.is_dir():
+            p.mkdir(exist_ok=True)
+        return p
+    return None
 
 
 @app.post("/api/open")
 async def open_path(req: Request):
+    """{path, reveal: show it in its folder} for a file in your folder or an export, or {special: one of the app's folders}."""
     b = await req.json()
-    target = b.get("path") or ""
-    if b.get("special") == "root":
-        target = settings["root_folder"]
-    elif b.get("special") == "old":
-        target = str(Path(settings["root_folder"]) / OLD_DIR)
-    elif b.get("special") == "inbox":
-        target = str(Path(settings["root_folder"]) / INBOX_DIR)
-    p = backup.folder(settings) if b.get("special") == "backups" else toolbox.folder(settings) if b.get("special") == "exports" else _in_root(target) or _export(target)
-    if p is None:
-        raise HTTPException(403, "Only files inside your main folder can be opened.")
-    if not p.exists():
-        p.mkdir(parents=True, exist_ok=True) if b.get("special") == "exports" or b.get("special") in ("old", "inbox") and p.parent.is_dir() else None
+
+    def work():
+        special, path = str(b.get("special") or ""), str(b.get("path") or "")
+        p = _special(special) if special else _in_root(path) or _export(path)
+        if p is None:
+            raise HTTPException(403, "Only files inside your main folder can be opened.")
         if not p.exists():
             raise HTTPException(404, "That file isn't there any more.")
-    if b.get("reveal") and os.name == "nt" and p.is_file():
-        subprocess.Popen(f'explorer /select,"{p}"')     # quoted by hand: names may have commas
-    elif os.name == "nt":
-        os.startfile(str(p))  # type: ignore[attr-defined]
-    else:
-        subprocess.Popen(["xdg-open", str(p)])
-    return {"ok": True}
+        if os.name != "nt":
+            subprocess.Popen(["xdg-open", str(p)])
+        elif b.get("reveal") and p.is_file():
+            paths.reveal(p)
+        else:
+            os.startfile(str(p))  # type: ignore[attr-defined]
+        return {"ok": True}
+    return await asyncio.to_thread(work)
 
 
 @app.post("/api/quit")

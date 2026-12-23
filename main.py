@@ -89,14 +89,8 @@ def run_check() -> int:
     if res.get("error"):
         winsched.notify("CMS Sync: check failed", res["error"][:200])
         return 1
-    n_new, n_upd, n_rev = res.get("new", 0), res.get("updated", 0), res.get("review", 0)
-    if s["notify_new"] and (n_new or n_upd or n_rev):
-        parts = []
-        if n_new: parts.append(f"{n_new} new")
-        if n_upd: parts.append(f"{n_upd} updated")
-        if n_rev: parts.append(f"{n_rev} need review")
-        detail = ", ".join(f.split(": ", 1)[-1] for f in res.get("files", [])[:4])
-        winsched.notify("CMS Sync: " + ", ".join(parts), detail or "Open CMS Sync to see them.")
+    if s["notify_new"] and res.get("found"):
+        winsched.notify("CMS Sync: " + res["counts"], res["text"][:250])
     return 0
 
 
@@ -155,7 +149,11 @@ if __name__ == "__main__":
     ap.add_argument("--after-pid", type=int, default=0, help=argparse.SUPPRESS)
     ap.add_argument("--delete-data", action="store_true", help=argparse.SUPPRESS)      # started by the app itself: uninstall.py
     ap.add_argument("--index", default="", help=argparse.SUPPRESS)      # started by the app itself: search.py
+    ap.add_argument("--match", default="", help=argparse.SUPPRESS)      # started by the app itself: matcher.py
     a = ap.parse_args()
+    if a.match:
+        from cmssync import matcher
+        sys.exit(matcher.helper_main(a.match))
     if a.index:
         from cmssync import search
         sys.exit(search.reader_main(a.index))

@@ -60,6 +60,27 @@ def find(name: str) -> str | None:
     return _app_path(spec[2])
 
 
+# where Microsoft's installer notes the version of WebView2: the normal one, then the Beta, Dev and Canary ones
+_WEBVIEW2 = ("{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}", "{2CD8A007-E189-409D-A2C8-9AF4EF3C72AA}", "{0D50BFEC-CD6A-4F9A-964C-C7416E3ACB10}", "{65C35B14-6C1D-4122-AC46-7148CC9D6497}")
+
+
+def webview2() -> str:
+    """The version of Microsoft Edge WebView2, which draws the app window; "" if it isn't installed (or older than 86, too old)."""
+    if os.name != "nt":
+        return ""
+    import winreg
+    for client in _WEBVIEW2:
+        for hive, at in ((winreg.HKEY_CURRENT_USER, "SOFTWARE"), (winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\WOW6432Node")):
+            try:
+                with winreg.OpenKey(hive, rf"{at}\Microsoft\EdgeUpdate\Clients\{client}") as k:
+                    v = str(winreg.QueryValueEx(k, "pv")[0])
+                if int(v.split(".")[0]) >= 86:
+                    return v
+            except (OSError, ValueError):
+                continue
+    return ""
+
+
 def app_window_available() -> bool:
     import importlib.util
     return importlib.util.find_spec("webview") is not None

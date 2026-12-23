@@ -335,7 +335,6 @@ check("also after a restart", server.Settings()["toolbox"]["1-70"] == mine)
 check("Reset forgets them", post("toolbox/choices", course="1-70", reset=True)[0] == 200 and get("bundle/1-70")["last"] == {})
 check("the five prompts, yours, and back", len(get("state")["exports"]["prompts"]) == 5 and post("settings", ai_prompts=[" Only this ", ""])[0] == 200 and get("state")["exports"]["prompts"] == ["Only this"]
       and post("settings", ai_prompts=None)[0] == 200 and get("state")["exports"]["prompts"] == toolbox.PROMPTS)
-check("the explanation stays closed", get("state")["exports"]["intro"] is True and post("settings", toolbox_intro=False)[0] == 200 and get("state")["exports"]["intro"] is False)
 check("the exports folder can't be inside a semester's folder", post("settings", exports_folder=str(root / "CO"))[0] == 400 and post("settings", exports_folder=str(root))[0] == 400 and post("settings", exports_folder="x")[0] == 400 and s["exports_folder"] == str(exports))
 s["exports_folder"] = str(root / "AI")
 check("nor can a semester's folder be chosen around it later", post("toolbox", **body(["l1"], ["pdf"], "Inside"))[0] == 400 and not (root / "AI").exists())
@@ -343,12 +342,32 @@ s["exports_folder"] = ""
 check("by default in Documents", toolbox.folder(s) == toolbox.documents() / "CMS Sync exports" and toolbox.documents().is_dir())
 s["exports_folder"] = str(exports)
 
+print("8b) one PDF for yourself")
+j = make(["l1", "s1"], ["one"], "For me")
+one = Path(j["path"]) / "CO - For me.pdf"
+check("one PDF, with the exports and not in _Bundles", j["made"] == ["CO - For me.pdf"] and one.is_file() and one.is_relative_to(exports) and not list(root.rglob("_Bundles")))
+r1 = PdfReader(str(one))
+check("with a contents page and bookmarks", "2 files" in r1.pages[0].extract_text() and len(r1.outline) > 0 and len(r1.pages) == j["pages"])
+one = toolbox.estimate(listed, ["l1", "s1"], ["one"], lim_one := toolbox.limits(s, {"ai": "claude"}))["one"]
+check("its estimate: files, pages and size, and only when you ask for it", one["files"] == 2 and one["pages"] >= j["pages"] and one["size"] > 0 and toolbox.estimate(listed, ["l1", "s1"], ["pdf"], lim_one)["one"] is None)
+check("only the pages you wrote on: none here, so nothing goes in", toolbox.estimate(listed, ["l1", "s1"], ["one"], lim_one, marked=True)["one"]["files"] == 0)
+j3 = make(["l1", "s1"], ["one"], "Weeks 1-2", name="  My: summary.pdf ")
+check("your own name for it, as a file name Windows takes, also inside the PDF", len(j3["made"]) == 1 and j3["made"][0].startswith("My") and "summary.pdf" in j3["made"][0] and ":" not in j3["made"][0] and "summary" in j3["path"]
+      and "summary" in PdfReader(str(Path(j3["path"]) / j3["made"][0])).metadata.title)
+j4 = make(["l1", "s1"], ["one"], "Weeks 1-2", name="Another one")
+check("another name doesn't replace the first", (Path(j3["path"]) / j3["made"][0]).is_file() and j4["made"] == ["Another one.pdf"] and j4["path"] != j3["path"])
+j5 = make(["l1", "s1"], ["one", "zip"], "Named", name="Mine")
+check("with a zip too: only the PDF gets your name", sorted(j5["made"]) == ["CO - Named.zip", "Mine.pdf"], )
+check("empty, or only signs: the automatic name", [toolbox.pdf_name(x) for x in ("", "  ", "...", None, ".pdf")] == [""] * 5 and len(toolbox.pdf_name("x" * 300)) == 80)
+j2 = make(["l1", "s1"], ["one", "zip"], "For me 2")
+check("next to a zip too", {Path(x).suffix for x in j2["made"]} >= {".pdf", ".zip"} and not j2["error"])
+
 print("9) which AI")
-want = {"gemini_free": (40, 20, 60000, 10, ["text"]), "gemini_plus": (150, 40, 250000, 10, ["text", "pdf"]), "gemini_pro": (900, 80, 1500000, 10, ["pdf"]), "chatgpt_free": (200, 50, 400000, 3, ["text"]),
-        "chatgpt_paid": (300, 100, 1000000, 10, ["text", "pdf"]), "claude": (100, 30, 400000, 20, ["pdf"]), "notebooklm": (500, 100, 2500000, 50, ["folder"])}
+want = {"gemini_free": (40, 20, 60000, 10, ["text"]), "gemini_plus": (150, 40, 250000, 10, ["pdf", "text"]), "gemini_pro": (900, 80, 1500000, 10, ["pdf"]), "chatgpt_free": (200, 50, 400000, 3, ["text"]),
+        "chatgpt_paid": (300, 100, 1000000, 10, ["pdf", "text"]), "claude": (100, 30, 400000, 20, ["zip", "pdf"]), "notebooklm": (500, 100, 2500000, 50, ["folder"])}
 shown = get("state")["exports"]["ais"]
 check("each AI has its limits and what's recommended for it", {k: (x["pages"], x["mb"], x["chars"], x["files"], x["use"]) for k, x in shown.items()} == want and all(x["why"] for x in shown.values()))
-check("the zip is never recommended, and Gemini, NotebookLM and ChatGPT have a note about it", {k for k, x in shown.items() if x["zip"]} == set(want) - {"claude"} and not any("zip" in x["use"] for x in shown.values()))
+check("only Claude gets the zip recommended, nobody the single PDF, and Gemini, NotebookLM and ChatGPT have a note about it", {k for k, x in shown.items() if x["zip"]} == set(want) - {"claude"} and {k for k, x in shown.items() if "zip" in x["use"]} == {"claude"} and not any("one" in x["use"] for x in shown.values()))
 
 
 def lim(ai, **b):
@@ -422,7 +441,46 @@ j = make(["s1"], ["pdf"], overwrite=True)
 check("then the old files go to the Recycle Bin and yours stays", [str(p.relative_to(out)) for p in out.rglob("*") if p.is_file()] == ["my own.txt", str(Path("PDF parts") / "CO - Midterm - part 1 of 1.pdf")] and len(trash) == 5)
 (exports / "CO - Final").mkdir()
 (exports / "CO - Final" / "x.txt").write_text("not ours")
-check("a folder of yours with that name is left alone", Path(make(["s1"], ["pdf"], "Final")["path"]).name == "CO - Final (1)" or Path(bundle.job["path"]).name == "CO - Final (2)")
+check("a folder of yours with that name: it asks too", make(["s1"], ["zip"], "Final") == {"ok": False, "exists": "CO - Final"})
+check("Keep both: a number, and yours is left alone", Path(make(["s1"], ["zip"], "Final", both=True)["path"]).name == "CO - Final (2)" and os.listdir(exports / "CO - Final") == ["x.txt"])
+(exports / "CO - Final" / "CO - Final.zip").write_text("yours, with the same name")
+trash.clear()
+check("Replace: only the file with the same name goes to the Recycle Bin", make(["s1"], ["zip"], "Final", overwrite=True)["made"] == ["CO - Final.zip"] and [Path(t).name for t in trash] == ["CO - Final.zip"]
+      and sorted(os.listdir(exports / "CO - Final")) == ["CO - Final.zip", "x.txt"] and zipfile.is_zipfile(exports / "CO - Final" / "CO - Final.zip"))
+
+print("10b) Save to")
+mine_, other = TMP / "My exports", TMP / "Second"
+mine_.mkdir(), other.mkdir()
+to = lambda course="1-70", **b: post("toolbox/folder", course=course, **b)
+check("choosing a folder: for this course, and for the ones where you didn't choose", to(path=str(mine_))[1]["folder"] == str(mine_) and toolbox.folder(s, "1-70") == toolbox.folder(s, "2-70") == mine_ and toolbox.folder(s) == exports)
+check("each course keeps its own", to("2-70", path=str(other))[0] == 200 and toolbox.folder(s, "1-70") == mine_ and toolbox.folder(s, "2-70") == other)
+check("also after a restart, and the page knows", toolbox.folder(server.Settings(), "1-70") == mine_ and get("state")["exports"]["to"]["courses"] == {"1-70": str(mine_), "2-70": str(other)})
+every = make(["l1", "s1"], list(toolbox.TOOLS), "All", name="Mine")
+check("every kind goes there", Path(every["path"]) == mine_ / "CO - All" and {n.split(os.sep)[0] for n in every["made"]} == {"CO - All.zip", "PDF parts", "Text version", "Upload folder", "Mine.pdf"} and not (exports / "CO - All").exists())
+shown_ = []
+paths_reveal, server.paths.reveal = server.paths.reveal, shown_.append
+check("Show file: a file the app made there, and nothing else in it", post("open", path=str(mine_ / "CO - All" / "Mine.pdf"), reveal=True)[0] == 200 and shown_ == [mine_ / "CO - All" / "Mine.pdf"]
+      and (mine_ / "CO - All" / "private.txt").write_text("x") and post("open", path=str(mine_ / "CO - All" / "private.txt"), reveal=True)[0] == 403)
+server.paths.reveal = paths_reveal
+refused = {"a semester's folder": root / "CO", "belongs to Windows": Path(os.environ["SystemRoot"]) / "Temp", "other programs": Path(os.environ["ProgramFiles"]) / "x", "its own data": server.Settings().path.parent / "x", "whole path": "x"}
+said = {k: to(path=str(p)) for k, p in refused.items()}
+check("refused, each with its reason, and the choice stays", all(c == 400 and k in str(r) for k, (c, r) in said.items()) and toolbox.folder(s, "1-70") == mine_)
+check("the folder in Settings refuses the same", all(post("settings", exports_folder=str(p))[0] == 400 for p in refused.values()) and s["exports_folder"] == str(exports))
+real_tmp = toolbox.tempfile.TemporaryFile
+
+
+def no_write(*a, **k):
+    raise PermissionError(13, "no")
+
+
+toolbox.tempfile.TemporaryFile = no_write
+r_ = post("toolbox", **body(["l1"], ["pdf"], "Locked"))
+check("can't write there: it says so before anything is made", r_[0] == 400 and "can't save files in" in str(r_[1]) and not bundle.job["running"] and not list(mine_.glob("CO - Locked*")) and to(path=str(other))[0] == 400 and toolbox.folder(s, "1-70") == mine_)
+toolbox.tempfile.TemporaryFile = real_tmp
+check("the test for that leaves nothing behind", os.listdir(mine_) == ["CO - All"])
+check("Reset to default: the folder from Settings; the other course keeps its own", to()[1]["folder"] == str(exports) and toolbox.folder(s, "2-70") == other and to("2-70")[1]["folder"] == str(exports) and to("9-70")[0] == 404)
+for e in [e for e in toolbox._made() if not Path(e["path"]).is_relative_to(exports)]:
+    toolbox._remove(e)
 real = toolbox._units
 
 

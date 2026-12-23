@@ -62,6 +62,9 @@ version.FILE.write_text("# x\n\n## 1.10.0 (2027-02-01)\n- Ten\n\n## 1.9.0 (2027-
 version.VERSION, was = "1.10.0", version.VERSION
 check("a later version shows every version you skipped, 1.10 after 1.9", version.unseen("1.0.0") == ["1.10.0", "1.9.0"] and version.unseen("1.9.0") == ["1.10.0"] and version.unseen("1.10.0") == [])
 check("an older app doesn't announce newer ones", version.unseen("2.0") == [])
+version.FILE.write_text("## 1.1.0 (2027-02-01)\n- New\n\n## 1.1.0-beta.1 — test version (2027-01-01)\n- Test\n\n## 1.0.1 (2026-12-22)\n- One\n", encoding="utf-8")
+version.VERSION = "1.1.0"
+check("a test version comes before its final one, so testers see What's new again", version.unseen("1.1.0-beta.1") == ["1.1.0"] and version.unseen("1.0.1") == ["1.1.0", "1.1.0-beta.1"])
 version.FILE = Path("nowhere.md")
 check("no file: no dialog, no crash", version.unseen("") == [] and version.changes() == [])
 version.FILE, version.VERSION = real, was
@@ -75,7 +78,7 @@ used = set(re.findall(r'href="#i-([a-z0-9-]+)"', code)) | set(re.findall(r'\bico
 check(f"every icon is in the page itself ({len(used)} used)", used and used <= have and "/icons.svg" not in code)
 pics = set(re.findall(r'(?:src|href)="(/[\w./-]+\.(?:svg|png|ico))"', page))
 check(f"every picture the page asks for is there ({len(pics)})", len(pics) >= 5 and all(web.get(p).status_code == 200 for p in pics))
-check("the title bar has the S, the sync arrows are only in the tray", "icon-mini" not in code and page.count("/brand/mark.svg") == 2 and page.count("/brand/mark-dark.svg") == 2)
+check("the title bar has the S, the sync arrows are only in the tray", "icon-mini" not in code and page.count("/brand/mark.svg") == 1 and page.count("/brand/mark-dark.svg") == 1)
 check("nothing else is given out", web.get("/brand/secret.svg").status_code == 404 and web.get("/logo.svg").status_code == 404)
 full = [(server.STATIC / "brand" / f"logo-full{d}.svg").read_text(encoding="utf-8") for d in ("", "-dark")]
 check("the full logo's text is outlines", all("<text" not in x and "font" not in x and x.count("<path") == 9 for x in full))
@@ -95,9 +98,9 @@ check(f"no name is used by two of the {len(code)} scripts (that would stop the p
 print("5) errors in plain words, and a log without whole paths")
 import io  # noqa: E402
 import requests  # noqa: E402
-from cmssync.errors import Log, plain  # noqa: E402
+from cmssync.errors import Log, Refused, plain  # noqa: E402
 locked = PermissionError(13, "Permission denied", r"C:\Users\Some One\Uni\Lecture 1.pdf")
-said = [plain(e) for e in (locked, requests.ConnectionError("HTTPSConnectionPool(host='x')"), KeyError("cid"), OSError(28, "No space left"), RuntimeError("Choose your main folder first."))]
+said = [plain(e) for e in (locked, requests.ConnectionError("HTTPSConnectionPool(host='x')"), KeyError("cid"), OSError(28, "No space left"), Refused("Choose your main folder first."))]
 check(f"no paths, class names or technical words: {said}", "“Lecture 1.pdf”" in said[0] and not any(re.search(r"Error|Users|Pool|Errno|cid", x) for x in said) and said[3] == "The disk is full." and said[4] == "Choose your main folder first.")
 log = Log(io.StringIO())
 print(f'[x] {locked} File "C:\\Users\\Some One\\app\\main.py", line 3, at http://127.0.0.1:1/a', file=log)

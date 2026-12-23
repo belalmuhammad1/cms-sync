@@ -16,11 +16,14 @@ cmssync/pairs.py        which solution belongs to which sheet
 cmssync/firstrun.py     when the first-run setup shows, and which folders can be the main folder
 cmssync/gaps.py         files that seem to be missing from a course
 cmssync/search.py       search inside all files: reading them in the background, finding words
-cmssync/bundle.py       the exam bundle: choosing files, joining PDFs, slides per page, table of contents
-cmssync/toolbox.py      the AI toolbox: zip, PDF parts, text, upload folder
+cmssync/found.py        what a check found, in one sentence (the message in the app and the Windows pop-up)
+cmssync/bundle.py       one PDF: choosing files, joining PDFs, slides per page, table of contents
+cmssync/toolbox.py      the Export page: zip, PDF parts, text, upload folder, one PDF
 cmssync/layout.py       folder layouts: the pattern, the preview of moves, moving and undoing
 cmssync/greeting.py     the greeting on Home, the study streak (hijridate, MIT licence, for Ramadan and Eid; works offline)
 cmssync/uninstall.py    "Remove CMS Sync from this PC"
+cmssync/paths.py        the one check for paths from the page: inside the app's folders or refused; shows a file in Explorer
+cmssync/matcher.py      runs the "regex" custom rules in a helper process that is stopped when one takes too long
 cmssync/errors.py       what you read when something fails, and what goes in the log
 cmssync/shortcuts.py    desktop / Start menu / Startup shortcuts
 cmssync/folders.py      picks each course's folder automatically
@@ -32,9 +35,10 @@ cmssync/static/index.html   the dashboard UI
 cmssync/static/viewer.js    the preview panel: PDF viewer, pictures, Office files
 cmssync/static/pairs.js     two files side by side
 cmssync/static/gaps.js      the "Possible gaps" notes
-cmssync/static/picker.js    choosing files by weeks, exam and type (bundle.js and toolbox.js use it)
+cmssync/static/picker.js    choosing files by weeks, exam and type (toolbox.js uses it)
+cmssync/static/quick.js     "Find a file or action" (Ctrl+K)
 cmssync/static/notes.js     writing on PDFs: tools, autosave, eraser, export
-cmssync/static/deadlines.js the Deadlines page, the strip on Home, exam dates
+cmssync/static/deadlines.js a course's deadlines and exam dates
 cmssync/notes.py        stores your notes per file version; makes the annotated copy (pypdf)
 cmssync/deadlines.py    finds deadlines in the course pages' text
 cmssync/office.py       Windows thumbnails, and PowerPoint / Word / Excel to PDF through Office
@@ -68,8 +72,8 @@ python tests/e2e_bulk.py           (bulk download, cancel, undo batch, no server
 python tests/e2e_moved.py          (files you moved, automatic checks, no server needed)
 python tests/e2e_home.py           (visits, preview, Office to PDF, no server needed)
 python tests/e2e_backup.py         (backups and restore, no server needed)
-python tests/e2e_bundle.py         (exam bundle, no server needed)
-python tests/e2e_toolbox.py        (AI toolbox, no server needed)
+python tests/e2e_bundle.py         (one PDF, no server needed)
+python tests/e2e_toolbox.py        (Export, no server needed)
 python tests/e2e_semesters.py      (semesters, renamed main folder; starts its own fake CMS)
 python tests/e2e_version.py        (version, What's new, logo and icons in the page, no server needed)
 python tests/e2e_pairs.py          (sheet and solution pairs, no server needed)
@@ -80,6 +84,8 @@ python tests/e2e_gaps.py           (possible gaps in a course, no server needed)
 python tests/e2e_search.py         (search inside all files, no server needed)
 python tests/e2e_layout.py         (folder layouts, reorganizing and undoing, no server needed)
 python tests/e2e_greeting.py       (the greeting on Home, streak, Ramadan and Eid, no server needed)
+python tests/e2e_missing.py        (without WebView2, Office or Pillow's ImageMath; in Edge, no server needed)
+python tests/e2e_security.py       (harmful paths, slow rules, errors without details, no server needed)
 python tests/e2e_study.py          (notes, export, studied, deadlines, no server needed)
 ```
 
@@ -92,9 +98,9 @@ Apps made with PyInstaller are sometimes marked "suspicious" by a few antivirus 
 |---|---|---|---|---|
 | 1.0.0 | Microsoft | `Trojan:Win32/Wacatac.B!ml` (`!ml`: a guess by machine learning) | 22 December 2026, 8:15 PM, form for software developers, submission ID `213f4fcc-a705-45b5-8b2f-adfbbe427e8c` | waiting (status: Submitted) |
 | 1.0.0 | Bkav | `W32.Malware` | 22 December 2026, by email to fpreport@bkav.com | waiting |
-| 1.0.0 | SecureAge | `Malicious` | 22 December 2026, by email to secureaplus@secureage.com | waiting |
+| 1.0.0 | SecureAge | `Malicious` | 22 December 2026, by email to secureaplus@secureage.com | 23 December 2026: a false positive, resolved (CatchPulse / APEX). Clears within 72 hours; press Reanalyze on VirusTotal to update |
 | 1.0.1 | Bkav | `W32.Malware.B91B1B5C` | not yet for this version | |
-| 1.0.1 | SecureAge | `Malicious` | not yet for this version | |
+| 1.0.1 | SecureAge | `Malicious` | 23 December 2026, in the same email thread | waiting |
 
 ### Scans on VirusTotal
 
@@ -125,6 +131,27 @@ Before calling 1.0.0 a false positive (22 December 2026):
 3. Report it to the antivirus maker, with the VirusTotal link, the release link and the source link. Microsoft: <https://www.microsoft.com/wdsi/filesubmission> (choose *Software developer*). Others: VirusTotal's [list of contacts](https://docs.virustotal.com/docs/false-positive-contacts).
 4. Write it in the table: engine, version, where and when it was reported, and the outcome.
 5. Scan again a few days later (*Reanalyze* on VirusTotal). Each new version is a new file, so it may need reporting again.
+
+## Release checklist
+What's easy to forget. The build itself checks the version, the bootloader, UPX, the texts, and that Pillow's ImageMath isn't in the exe.
+
+**Before the tag**
+- [ ] All tests pass here and on GitHub; the privacy scan of the public tree finds nothing new.
+- [ ] `VERSION`, `CHANGELOG.md` and the first line of `tools/READ ME.txt` have the new version. README pictures retaken with the demo semester.
+- [ ] Is a Pillow newer than 13.0.0 out (CVE-2026-137940)?
+
+**In the built exe** (the maintainer does this)
+- [ ] The helper process for "regex" custom rules works inside the exe: Rules → add a custom rule of the kind *regex* with the pattern `Reading (\d+)` and the name `Text {1}`, then *Try a title* with `Reading 12`. It must say `Text 12`. The pattern `(a+)+$` must be refused as too slow, and the app must go on working.
+- [ ] The window and the tray icon show, and "Show in folder" selects the file.
+
+**After the push**
+- [ ] When CodeQL has scanned it: the alerts fixed in 1.1.0 are closed. If #29, #35 or #36 are still open, dismiss them as *won't fix* with the comment: "The user picks their own new main or backup folder in this local-only app; Windows, Program Files and the app's own data folders are refused."
+- [ ] Scan the released exe on VirusTotal; add the link to the README, the release notes and the table above. The README's download links give the new version (checked logged out).
+
+**A test version (beta)**
+- [ ] `VERSION` like `1.1.0-beta.1`: `version.number` puts it before 1.1.0, so testers see What's new again at the final one. Windows' file version has only the numbers.
+- [ ] Going back works: run the last release's source and the beta in turns on the same made-up data (settings, notes, deadlines, backups). New kinds of rows must be invisible to the old version, and a setting it knows may never get a value it can't read.
+- [ ] Published as a *pre-release*, never "latest": the README's links keep giving the last release. The tagged commit has the new README; the next commit on `main` puts back the README, pictures and user guide of the last release, since that's what the page's download links give.
 
 ## How it detects things
 * Each CMS file has a permanent ID (`data-contentid`) and an upload timestamp inside its link. A changed timestamp means it was re-uploaded. The new file is downloaded and its SHA-256 fingerprint compared, and only if the content really differs is your copy replaced. (Re-uploads with identical content are ignored.)

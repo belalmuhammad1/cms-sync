@@ -3,6 +3,41 @@
 The app shows this text: Settings → About → What's new, and once by itself when a new version starts.
 Newest first. `VERSION` in `cmssync/version.py` must be the version at the top. Raise both for each release.
 
+## 1.1.0-beta.1 — test version (2026-12-23)
+
+### This is a test version
+- It's here to try the new design before everyone gets it. Something may not work yet.
+- Please say what you think: what's confusing, what looks wrong, what you miss. Tell the person who sent it to you, or write it at github.com/belalmuhammad1/cms-sync/issues (it's public, so no passwords or student IDs).
+- If something breaks, go back to version 1.0.1. Your settings and files stay.
+
+### The new look
+- Made to look like a Windows 11 app, in light, dark or like Windows. You choose the text size (Ctrl and +) and how compact the lists are.
+- A menu you can fold away, with your courses in it. The top bar has "Find a file or action" (Ctrl + K) and Check now.
+- Home shows one tile per course: what's new, how much you've studied and the next deadline.
+
+### Your courses
+- A course's page lists its files by week or by type. One click shows a file next to the list, a double click fills the window.
+- Deadlines and exam dates are on each course's page. When an announcement mentions a quiz or exam, the app asks if it should add it.
+- A sheet and its solution line up side by side.
+
+### Check now
+- One sentence says what's new, for example "2 new in Robotics, 1 updated in Signals (Lecture 3: now 32 pages, was 28)". Click "Show" to see exactly those files. While the app is running, a click on its Windows pop-up does the same.
+- A failed check stays on the screen, with Try again.
+
+### Export
+- The AI toolbox and the exam bundle are now one page. Choose your AI once and the app marks what suits it. "One PDF for me" is for studying or printing, and you can give it your own name.
+- "Save to" shows where an export goes, and you can choose another folder. If the name is taken: Replace, Keep both or Cancel.
+
+### Easier
+- The setup has eight steps instead of twelve, and suggests the folder you already have.
+- Settings are in groups, and save by themselves. Rules and course folders are there too.
+- Help has a list you can open one by one.
+- Without Microsoft Office or WebView2, the app says what's missing and what still works.
+
+### Under the hood
+- Fixes from an automatic security check of the code. You don't have to do anything.
+- A part of the picture library that isn't used, and has a known weakness, is no longer in the app.
+
 ## 1.0.1 — fewer false virus warnings (2026-12-22)
 
 - Fewer false virus warnings. Some antivirus programs, including Microsoft Defender, wrongly flagged version 1.0.0. The small part that starts the app is now made from its source code for CMS Sync, instead of a ready-made one that many other programs share. A few antivirus programs may still warn, because the app is new and not signed yet.

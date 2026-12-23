@@ -98,7 +98,7 @@ class Page:
             except AssertionError:
                 pass
             time.sleep(0.1)
-        raise AssertionError("never happened: " + code)
+        raise AssertionError(f"never happened: {code}" + (f" (errors on the page: {self.errors[:3]})" if self.errors else ""))
 
     def key(self, key, code=0, text=""):
         for kind in ("keyDown", "keyUp"):
@@ -112,4 +112,8 @@ class Page:
             self.call("Browser.close")
         except (OSError, ConnectionError):
             pass
-        self.edge.wait(10)
+        try:
+            self.edge.wait(20)
+        except subprocess.TimeoutExpired:       # a busy PC: it's only this test's own Edge
+            self.edge.kill()
+            self.edge.wait(20)

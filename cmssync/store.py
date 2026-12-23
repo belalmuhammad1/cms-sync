@@ -58,17 +58,21 @@ DEFAULT_SETTINGS = {
     "recap_shown": "",      # the day this week's recap was first shown
     "badge_days": 7,        # how long "New"/"Updated" badges stay on
     "browser": "app",       # app (own window) | chrome | edge | firefox | default
-    "theme": "dark",        # dark (default) | light
+    "theme": "system",      # system (like Windows, the default) | light | dark
+    "text_size": "normal",  # small | normal | large
+    "density": "comfortable",   # the lists: compact | comfortable
+    "menu_small": False,    # is the menu on the left folded to its icons?
     "backup_folder": "",    # empty: "_CMS Sync backups" in the main folder (backup.py)
     "backup_auto": True,    # make the daily backup by itself
     "exports_folder": "",   # empty: "CMS Sync exports" in Documents (toolbox.py)
+    "export_to": {},        # chosen on the Export page itself: {last, courses: {course: folder}}
     "toolbox": {},          # the AI toolbox's last choices per course
-    "ai": "gemini_free",    # the AI you chose last in the toolbox; a course can have its own (in "toolbox")
+    "ai": "gemini_free",    # the AI you chose last on the Export page; a course can have its own (in "toolbox")
+    "ai_chosen": False,     # did you choose it? (never an empty "ai": version 1.0 can't open its toolbox then)
     "ai_custom": {},        # "My own limits", as you set them last
     "ai_limits": {},        # your own numbers for what an AI takes; the rest is in toolbox.AIS
     "ai_prompts": None,     # your own list; None: the ones that come with the app
     "help_closed": [],      # pages whose explanation you closed
-    "toolbox_intro": True,  # is the explanation at the top of the AI toolbox open?
     "found_semester": None, # a newer one seen on the CMS: {cms, courses, snoozed} (semesters.py)
     "seasons": [],          # the semesters the CMS listed at the last check
     "layout": {},           # how files are arranged in the main folder (layout.py); empty: one folder per course
@@ -110,6 +114,10 @@ def _migrate(data: dict) -> dict:
         data["auto_check"] = hours > 0
     if hours not in CHECK_HOURS:
         data["check_every_hours"] = 6
+    if data.get("theme") == "dark" and "text_size" not in data:     # before 1.1.0: dark was the default, so it wasn't always a choice
+        data["theme"] = "system"
+    if "ai" in data and "ai_chosen" not in data:
+        data["ai_chosen"], data["ai"] = bool(data["ai"]), data["ai"] or "gemini_free"
     return data
 
 

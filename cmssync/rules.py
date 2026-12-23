@@ -13,6 +13,8 @@ import datetime as dt
 import re
 from dataclasses import dataclass, asdict
 
+from . import matcher
+
 # Pieces a student can use inside a name pattern.
 PLACEHOLDERS = {
     "{n}": "the number (Lecture 7 -> 7)",
@@ -87,12 +89,16 @@ class Plan:
         return asdict(self)
 
 
+def _squeeze(text: str) -> str:
+    """Every run of spaces as one space. The patterns below count on it: with long runs they would get slow."""
+    return re.sub(r"\s+", " ", text)
+
+
 def clean_title(title: str) -> str:
     t = title.replace("_", " ")
     t = _TAG_RE.sub(" ", t)
     t = re.sub(r"(\w)\(", r"\1 (", t)          # "Sheet 7(Solution)" -> "Sheet 7 (Solution)"
-    t = re.sub(r"\s+", " ", t).strip(" -")
-    return t
+    return _squeeze(t).strip(" -")
 
 
 def safe_name(name: str) -> str:
@@ -106,7 +112,7 @@ def is_solution(title: str) -> bool:
     return bool(_SOLUTION_RE.search(title))
 
 
-_FORMULA_N_RE = re.compile(r"\bformula(?:e|s)?(?:\s*sheet)?\s*[-#]?\s*(\d{1,2})\b", re.I)
+_FORMULA_N_RE = re.compile(r"\bformula(?:e|s)?(?: ?sheet)? ?[-#]? ?(\d{1,2})\b", re.I)
 _LECTURE_NOTES_RE = re.compile(r"lecture(?:\s*(?:notes?|slides?))?", re.I)       # the whole title, no number
 CATEGORY_REASON = "CMS category"            # how the reason starts when only the category decided
 
@@ -125,18 +131,18 @@ def _strip_sol(text: str) -> str:
     text = _SOL_TAG_RE.sub("", text)
     text = re.sub(r"\b(?:with\s+)?sol(?:ution|utions|\.)?\b|\bsolved\b|model\s+answer", "", text, flags=re.I)
     text = re.sub(r"\(\s*\)", "", text)
-    return re.sub(r"\s+", " ", text).strip(" -")
+    return _squeeze(text).strip(" -")
 
 
-_SLIDES_RE = re.compile(r"(?:^|\s|-)\s*slides?\b", re.I)
-_DEADLINE_RE = re.compile(r"\s*[-,(]?\s*\b(?:deadline|due)\b.*$", re.I)
+_SLIDES_RE = re.compile(r"(?:^|[ -]) ?slides?\b", re.I)
+_DEADLINE_RE = re.compile(r" ?[-,(]? ?\b(?:deadline|due)\b.*$", re.I)
 
 
 def _tidy(text: str) -> str:
     """Drop words that only describe the upload: 'slides', 'deadline is 21/10'."""
-    text = _DEADLINE_RE.sub("", text)
+    text = _DEADLINE_RE.sub("", _squeeze(text))
     text = _SLIDES_RE.sub(" ", text)
-    return re.sub(r"\s+", " ", text).strip(" -")
+    return _squeeze(text).strip(" -")
 
 
 def _number(t: str, m: re.Match) -> tuple[str, int]:
@@ -151,13 +157,12 @@ def _number(t: str, m: re.Match) -> tuple[str, int]:
 def _topic_extra(t: str, num_end: int) -> tuple[str, str]:
     """Split what follows the number into (topic, extra)."""
     rest = t[num_end:]
-    m = re.match(r"\s*(?::|-|–)\s*(.+)$", rest)
+    m = re.match(r" ?(?::|-|–) ?(.+)$", rest)
     if m:
         return _tidy(_strip_sol(m.group(1))), ""
     extra = _tidy(_strip_sol(rest))
-    p = re.fullmatch(r"\((.+)\)", extra)
-    if p:                                   # "Tutorial 9 (double stars 2)": a topic in brackets
-        return p.group(1).strip(), ""
+    if len(extra) > 2 and extra[0] == "(" and extra[-1] == ")":     # "Tutorial 9 (double stars 2)": a topic in brackets
+        return extra[1:-1].strip(), ""
     return "", extra
 
 
@@ -178,9 +183,8 @@ def _fill(template: str, values: dict) -> str | None:
     out = re.sub(r"\{(\w+(?:\|[^}]*)?)\}", rep, template)
     if missing:
         return None
-    out = re.sub(r"\s*-\s*$", "", out)          # "Sheet 8 - " when topic is empty
-    out = re.sub(r"\s+-\s+-\s+", " - ", out)
-    return re.sub(r"\s+", " ", out).strip()
+    out = re.sub(r" ?- ?$", "", _squeeze(out))      # "Sheet 8 - " when topic is empty
+    return _squeeze(out.replace(" - - ", " - ")).strip()
 
 
 def merged_rules(user_rules: dict | None) -> dict:
@@ -209,14 +213,23 @@ def _custom_match(rule: dict, item: dict) -> dict | None:
     if kind == "category":
         return {} if pat.strip().lower() == item.get("category", "").strip().lower() else None
     if kind == "regex":
-        try:
-            m = re.search(pat, hay, re.I)
-        except re.error:
-            return None
-        if not m:
-            return None
-        return {str(i + 1): g or "" for i, g in enumerate(m.groups())}
+        found = matcher.search(pat, hay)        # RuleError when it takes too long
+        return None if found is None else {str(i + 1): g for i, g in enumerate(found)}
     return None
+
+
+def check_custom(user_rules: dict, titles: list[str]):
+    """Try the regex rules on these titles, and on some that make slow rules show themselves. RuleError names the one that's too slow."""
+    for i, rule in enumerate(user_rules.get("custom") or []):
+        if rule.get("match") != "regex" or not rule.get("pattern"):
+            continue
+        try:
+            for title in (*matcher.PROBES, *titles):
+                matcher.search(rule["pattern"], title)
+        except matcher.TooSlow:
+            raise matcher.TooSlow(f"Custom rule #{i+1} takes too long on some titles, so it can't be used. Make its regex simpler: {rule['pattern'][:80]}") from None
+        except matcher.RuleError:
+            raise matcher.RuleError(f"Custom rule #{i+1} can't be tried right now. Try again in a moment.") from None
 
 
 def plan(item: dict, course_code: str, user_rules: dict | None = None) -> Plan:
@@ -239,7 +252,10 @@ def plan(item: dict, course_code: str, user_rules: dict | None = None) -> Plan:
         rc = rule.get("course", "*") or "*"
         if rc != "*" and rc.upper() != course_code.upper():
             continue
-        groups = _custom_match(rule, item)
+        try:
+            groups = _custom_match(rule, item)
+        except matcher.RuleError as e:          # not the next rule: that would give the file another rule's name
+            return Plan("review", "custom", values["title"], "", f"Custom rule #{i+1} {e.text}: needs review")
         if groups is None:
             continue
         if rule.get("action") == "ignore":
@@ -368,7 +384,10 @@ def sequence_numbers(items: list[dict], course_code: str, user_rules: dict | Non
         rc = rule.get("course", "*") or "*"
         if rc != "*" and rc.upper() != course_code.upper():
             continue
-        hits = [it for it in items if _custom_match(rule, it) is not None]
+        try:
+            hits = [it for it in items if _custom_match(rule, it) is not None]
+        except matcher.RuleError:               # plan() says so for each file
+            continue
         hits.sort(key=lambda it: (week_number(it.get("week", "")), it.get("upload_ts") or ""))
         start = int(rule.get("start", 1) or 0)
         for k, it in enumerate(hits):

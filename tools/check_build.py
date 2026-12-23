@@ -30,7 +30,12 @@ LOOSE = ["CHANGELOG.md", "LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md"]
 ZIPPED = ["CMSSync.exe", "READ ME.txt", "LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md"]
 PRIVATE_FILE = re.compile(r"(?i)private|\.real\.|\.db(-|$)|settings\.json|running\.json|\.log$|reports|_bak|\.env|sample_course|fake_cms|e2e_|CLAUDE")
 TOKEN = re.compile(rb"gh[pousr]_[A-Za-z0-9]{20}|github_pat_[A-Za-z0-9]|-----BEGIN [A-Z ]*PRIVATE KEY-----\r?\n[A-Za-z0-9+/]{40}")
+UNWANTED = re.compile(r"(?i)(^|[./\\])_?imaging_?math\b|(^|[./\\])ImageMath\b")     # CVE-2026-137940: the app doesn't use it, so it isn't shipped
 ok = True
+
+
+def unwanted(names) -> list[str]:
+    return sorted(n for n in names if UNWANTED.search(n))
 
 
 def check(label, cond, more=""):
@@ -112,6 +117,8 @@ def main() -> int:
     modules = a.open_embedded_archive(next(n for n in a.toc if n.lower().startswith("pyz")))
     want = {"cmssync." + p.stem for p in (ROOT / "cmssync").glob("*.py") if p.stem != "__init__"}
     check(f"all {len(want)} modules of the app are in it, and no tests", want <= set(modules.toc) and not [n for n in modules.toc if n.split(".")[0] == "tests"], want - set(modules.toc))
+    left = unwanted([*names, *modules.toc])
+    check("Pillow's ImageMath isn't in it (CVE-2026-137940)", not left and "PIL.Image" in modules.toc, left)
     inside = None
     for n in modules.toc:
         code = modules.extract(n)
@@ -121,7 +128,7 @@ def main() -> int:
             if h := look("\n".join(out).encode("utf-8", "ignore")):
                 found["module " + n] = h
             if n == "cmssync.version":
-                inside = [x for x in code.co_consts if isinstance(x, str) and re.fullmatch(r"\d+\.\d+\.\d+", x)]
+                inside = [x for x in code.co_consts if isinstance(x, str) and re.fullmatch(r"\d+\.\d+\.\d+(?:-[a-z]+\.\d+)?", x)]
     words = {n: h for n, h in found.items() if all("ordinary word" in k for k in h)}
     if words:
         print("     a course name that can be an ordinary word is in:", list(words))

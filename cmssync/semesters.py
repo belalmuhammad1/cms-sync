@@ -17,6 +17,7 @@ import time
 from pathlib import Path
 
 from . import backup, office, search
+from .errors import Said
 from .store import DB, Settings, app_dir
 from .sync import BUNDLE_DIR, INBOX_DIR, OLD_DIR, Syncer, sha256_file
 from .rules import safe_name
@@ -25,7 +26,7 @@ SNOOZE = 7 * 86400          # "Not now": the banner comes back after a week (Set
 SAMPLE = 40                 # files compared when looking for a renamed folder by itself
 
 
-class SemesterError(Exception):
+class SemesterError(Said):
     pass
 
 
@@ -151,7 +152,7 @@ class Semesters:
         try:
             backup.freeze(s)
         except backup.BackupError as e:
-            raise SemesterError(f"{s.sem_name()} needs its final backup first, and that failed. {e}") from e
+            raise SemesterError(f"{s.sem_name()} needs its final backup first, and that failed. {e.text}") from e
 
     def archive(self, sem_id: str, on: bool):
         """Archive one, or make an archived one the active semester again."""
@@ -195,7 +196,7 @@ class Semesters:
             try:
                 backup.set_aside(s)
             except backup.BackupError as e:
-                raise SemesterError(f"It needs a backup first, and that failed. {e}") from e
+                raise SemesterError(f"It needs a backup first, and that failed. {e.text}") from e
         del self.settings.data["semesters"][sem_id]
         self.settings.save()
         self._open.pop(sem_id, None)
@@ -362,7 +363,7 @@ def undo_relink(syncer: Syncer, activity: dict) -> dict:
     try:
         return relink(syncer, activity["old_path"], undo_of=activity["id"])
     except SemesterError as e:
-        return {"error": str(e)}
+        return {"error": e.text}
 
 
 def use_new_folder(syncer: Syncer, new: str):

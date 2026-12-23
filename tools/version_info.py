@@ -11,7 +11,7 @@ sys.path.insert(0, str(ROOT))
 from cmssync.version import VERSION, number  # noqa: E402
 
 TEXTS = {"ProductName": "CMS Sync", "FileDescription": "CMS Sync", "ProductVersion": VERSION, "FileVersion": VERSION, "OriginalFilename": "CMSSync.exe"}
-NUMBERS = (*number(VERSION), 0, 0, 0, 0)[:4]
+NUMBERS = (*number(VERSION)[:3], 0)         # Windows takes only numbers: a test version has those of the version it's for
 
 
 def main() -> int:

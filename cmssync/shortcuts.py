@@ -13,6 +13,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from .errors import Refused
+
 NAME = "CMS Sync"
 PROJECT = Path(__file__).resolve().parent.parent
 _CSIDL = {"desktop": 0x10, "startmenu": 0x02, "startup": 0x07}   # Desktop, Start menu Programs, Startup
@@ -57,7 +59,7 @@ def create(where: str, extra_args: str = "") -> str:
     """Create (or refresh) the shortcut; returns its path."""
     p = path(where)
     if p is None:
-        raise RuntimeError("Shortcuts can only be made on Windows.")
+        raise Refused("Shortcuts can only be made on Windows.")
     p.parent.mkdir(parents=True, exist_ok=True)
     exe, args, cwd, icon = target()
     env = {**os.environ, "CMSSYNC_LNK": str(p), "CMSSYNC_EXE": exe, "CMSSYNC_ARGS": f"{args} {extra_args}".strip(),
@@ -71,7 +73,7 @@ def create(where: str, extra_args: str = "") -> str:
                        capture_output=True, text=True, creationflags=0x08000000)
     if r.returncode != 0 or not p.exists():
         print(f"[shortcut] {(r.stderr or r.stdout).strip()[:300]}")
-        raise RuntimeError("Windows didn't allow the shortcut.")
+        raise Refused("Windows didn't allow the shortcut.")
     ctypes.windll.shell32.SHChangeNotify(0x08000000, 0, None, None)     # Windows: read the icons again
     return str(p)
 

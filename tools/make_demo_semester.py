@@ -254,7 +254,7 @@ def pictures(server, out: Path):
         p.until(f"[...document.querySelectorAll('.page[data-page-number=\"{page}\"] .textLayer span')].some(x => x.textContent.includes({words!r}))")
         return p.js(f"(r => [r.left, r.top, r.right, r.bottom])([...document.querySelectorAll('.page[data-page-number=\"{page}\"] .textLayer span')].find(x => x.textContent.includes({words!r})).getBoundingClientRect())")
 
-    p.js("document.querySelector('#titlebar').hidden=false; document.body.classList.add('app'); document.querySelector('#tbSlot').append(document.querySelector('#prog'),document.querySelector('#checkBtn'))")
+    p.js("document.body.classList.add('app');")
     size(1200, 760); p.js("showTab('home')"); shot("home.png")
 
     p.js("openCourse('1-900')"); p.js("showFile('1l4')"); p.until("V?.ready && V.id==='1l4'"); time.sleep(1)
@@ -286,6 +286,7 @@ def pictures(server, out: Path):
     p.js("(i => { i.value='sensor average'; i.dispatchEvent(new Event('input', {bubbles:true})); })(document.querySelector('#sqBox'))")
     p.until("document.querySelectorAll('[data-pages]').length > 1"); shot("search.png")
     p.js("openHit(S.semester.id, '1l5', 2)"); p.until("V?.ready && V.id==='1l5'"); p.js("setFull(true)"); time.sleep(3); shot("search-open.png")
+    p.js("setFull(false); S.help_closed = ['toolbox']; S.exports.ai = 'claude'; openToolbox('1-900')"); p.until("document.querySelector('#tbx-zip')?.innerText"); p.js("S.exports.folder = 'D:\\\\Uni\\\\Exports'; drawMake(); $('main').scrollTop = 330"); shot("export.png")
     errors = p.errors
     p.close(); reader.stop(); srv.should_exit = True
     if errors or n != 3:

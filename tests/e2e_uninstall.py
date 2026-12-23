@@ -107,7 +107,7 @@ put_back()
 check("shortcuts, start with Windows, task and password are there", ours() == ["desktop", "startmenu", "startup"] and tasks == {winsched.TASK_NAME} and len(TestRing.kept) == 1, (ours(), tasks))
 P = Page(URL, height=1000)
 P.js("showTab('settings')")
-text = P.js("document.querySelector('#t-settings').innerText")
+text = P.js("SET_CATS.map(c => { setOpen(c[0]); return document.querySelector('#setMain').innerText; }).join('\\n')")
 check("Start with Windows: a shortcut in the Startup folder", "puts a shortcut in your Startup folder" in text)
 check("Check every day: a task in Task Scheduler, with its name", winsched.TASK_NAME in text and "Windows Task Scheduler" in text)
 check("Shortcuts: one on the desktop or in the Start menu", "puts one shortcut called “CMS Sync” on your desktop or in your Start menu" in text)
@@ -147,7 +147,7 @@ P.close()
 
 print("4) the window")
 quits = []
-app = SimpleNamespace(quitting=False, quit=lambda: quits.append(1))
+app = SimpleNamespace(quitting=False, _broken=False, quit=lambda: quits.append(1))
 check("closing it now quits instead of staying near the clock", desktop.DesktopApp._on_closing(app) is False and (time.sleep(0.3) or quits == [1]))
 
 print("5) in the exe")

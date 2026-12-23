@@ -6,12 +6,15 @@ import re
 import sys
 from pathlib import Path
 
-VERSION = "1.0.1"           # raise it at each rebuild, with a new entry at the top of CHANGELOG.md
+VERSION = "1.1.0-beta.1"           # raise it at each rebuild, with a new entry at the top of CHANGELOG.md
 FILE = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent)) / "CHANGELOG.md"
 
 
 def number(version: str) -> tuple:
-    return tuple(int(n) for n in re.findall(r"\d+", version or ""))
+    """To compare: 1.1.0-beta.1 comes after 1.0.1 and before 1.1.0."""
+    main, _, test = (version or "").partition("-")
+    n = [int(x) for x in re.findall(r"\d+", main)]
+    return (*(n + [0, 0, 0])[:3], *((0, *(int(x) for x in re.findall(r"\d+", test))) if test else (1,))) if n else ()
 
 
 def changes() -> list[dict]:
@@ -22,7 +25,7 @@ def changes() -> list[dict]:
     except OSError:
         return out
     for line in lines:
-        if m := re.match(r"## (\d+(?:\.\d+)*)(?: — ([^(]+?))?(?: \((.+)\))?\s*$", line):
+        if m := re.match(r"## (\d+(?:\.\d+)*(?:-[a-z]+\.\d+)?)(?: — ([^(]+?))?(?: \((.+)\))?\s*$", line):
             out.append({"version": m[1], "name": m[2] or "", "date": m[3] or "", "groups": []})
         elif out and line.startswith("### "):
             out[-1]["groups"].append({"title": line[4:].strip(), "items": []})

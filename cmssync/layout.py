@@ -16,6 +16,7 @@ from pathlib import Path
 
 from . import backup, office
 from . import rules as R
+from .errors import Said, plain
 
 CLASSIC = "{course}"
 PRESETS = {
@@ -31,7 +32,7 @@ NO_WEEK = "No week"
 MAX_PATH = 250
 
 
-class LayoutError(ValueError):
+class LayoutError(Said, ValueError):
     """Something in the layout can't be used; the text is shown to the student."""
 
 
@@ -77,11 +78,11 @@ def clean(lay: dict, reserved=()) -> dict:
         if not segs:
             raise LayoutError("Type a pattern, like {course}\\{type}\\{week}.")
         for x in segs:
-            unknown = [t for t in re.findall(r"\{([^}]*)\}", x) if t not in ("course", "type", "week")]
+            unknown = [t for t in re.findall(r"\{([^{}]*)\}", x) if t not in ("course", "type", "week")]
             if unknown or re.search(r"[{}]", re.sub(r"\{(course|type|week)\}", "", x)):
                 raise LayoutError("Use only {course}, {type} and {week} in the pattern.")
-            plain = re.sub(r"\{\w+\}", "", x)
-            if set(x) <= {".", " "} or (plain and R._INVALID.search(plain)):
+            rest = re.sub(r"\{\w+\}", "", x)
+            if set(x) <= {".", " "} or (rest and R._INVALID.search(rest)):
                 raise LayoutError(f"“{x}” can't be a folder name.")
         custom = "\\".join(segs)
     out = {"preset": preset, "custom": custom, "types": types}
@@ -269,9 +270,9 @@ def reorganize(sy, lay: dict, sig: str) -> dict:
         try:
             backup.make(sy.settings)
         except backup.BackupError as e:
-            raise LayoutError(f"Nothing was moved, because the backup before it failed. {e}") from e
+            raise LayoutError(f"Nothing was moved, because the backup before it failed. {e.text}") from e
         root, run, before = sy.root, uuid.uuid4().hex[:8], current(sy.settings)
-        entry = sy.db.log("reorg", "", "", json.dumps({"before": before, "after": lay}), "Reorganizing…", run)
+        entry = sy.db.log("reorg", "", "", json.dumps({"before": before, "after": lay}), "Reorganising…", run)
         done, failed, left = 0, [], set()
         try:
             save(sy, lay)
@@ -280,7 +281,7 @@ def reorganize(sy, lay: dict, sig: str) -> dict:
                 try:
                     _move(sy, old, new)
                 except OSError as e:
-                    failed.append({"path": m["from"], "why": "open in another program" if isinstance(e, PermissionError) else e.strerror or str(e)})
+                    failed.append({"path": m["from"], "why": "open in another program" if isinstance(e, PermissionError) else plain(e)})
                     continue
                 sy.db.log("reorganized", m["id"], new, old, m["title"], run)
                 left.add(os.path.dirname(old))
@@ -300,7 +301,7 @@ def undo(sy, a: dict) -> dict:
     try:
         sy.root                                         # folder gone: say so, change nothing
         if sy.db.one("SELECT 1 FROM activity WHERE action='reorg' AND undone=0 AND id>?", (a["id"],)):
-            return {"error": "You reorganized again after this. Undo that one first."}
+            return {"error": "You reorganised again after this. Undo that one first."}
         kept, gone, left = 0, 0, set()
         for c in sy.db.q("SELECT * FROM activity WHERE run_id=? AND action='reorganized' AND undone=0 ORDER BY id DESC", (a["run_id"],)):
             mine = not c["content_id"] or sy.db.one("SELECT 1 FROM items WHERE content_id=? AND lower(local_path)=lower(?)", (c["content_id"], c["path"]))

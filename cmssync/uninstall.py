@@ -14,6 +14,7 @@ import time
 from pathlib import Path
 
 from . import shortcuts, toolbox, winsched
+from .errors import plain
 from .store import app_dir, forget_password, load_password
 
 PLACES = {"startup": "the “Start with Windows” entry", "desktop": "the desktop shortcut", "startmenu": "the Start menu shortcut"}
@@ -32,7 +33,7 @@ def _inside(p, folder: Path) -> bool:
 
 def data_problem(s) -> str:
     """Why the app data can't be deleted: something of yours is kept inside it."""
-    for f in [x.get("root_folder") for x in s["semesters"].values()] + [s["backup_folder"], str(toolbox.folder(s))]:
+    for f in [x.get("root_folder") for x in s["semesters"].values()] + [s["backup_folder"], str(toolbox.folder(s)), *(x["path"] for x in toolbox._made())]:
         if f and _inside(f, app_dir()):
             return f"Your own folder {f} is inside the app's data folder, so the data can't be deleted here."
     return ""
@@ -47,7 +48,7 @@ def remove(s) -> tuple[list[str], list[str]]:
                 shortcuts.remove(where)
                 gone.append(name)
         except OSError as e:
-            problems.append(f"{name}: {e.strerror or e}")
+            problems.append(f"{name}: {plain(e)}")
     if winsched.exists():
         winsched.set_daily(False, "")
         if winsched.exists():

@@ -23,7 +23,7 @@ Windows shows a warning? See [If Windows shows a warning](#if-windows-shows-a-wa
 
 ## Screenshots
 
-![Home: what's new, deadlines and courses](docs/home.png)
+![Home: a tile for each course, with what's new and the next deadline](docs/home.png)
 
 | Read and annotate | A sheet next to its solution |
 |---|---|
@@ -33,21 +33,31 @@ Windows shows a warning? See [If Windows shows a warning](#if-windows-shows-a-wa
 |---|---|
 | ![Results with the page and the sentence](docs/search.png) | ![The page of a result, with the words marked](docs/search-open.png) |
 
-![The list of files with a lecture open next to it](docs/files.png)
+| A course, with a lecture open next to its files | Ready for the AI you use, or as one PDF |
+|---|---|
+| ![The list of files with a lecture open next to it](docs/files.png) | ![The Export page: what to include, which AI, what to make](docs/export.png) |
 
 *The pictures show a made-up demo semester, not real courses or a real account.*
 
 ## What it does
 
-CMS Sync is for students of the German University in Cairo (GUC). It logs into the university's course website (the CMS) with your own account and keeps your course files on your laptop:
+CMS Sync is for students of the German University in Cairo (GUC). It logs into the university's course website (the CMS) with your own account and keeps your course files on your PC:
 
 - finds new and updated files, downloads them, and names and sorts them into your folders
 - opens PDFs with highlights, notes and drawing, and shows a sheet next to its solution
-- searches inside all your files, and makes one PDF for an exam
-- shows your deadlines and exams, and backs up your notes
+- searches inside all your files, and finds any file or action with `Ctrl+K`
+- gets a course ready for the AI you use, or makes one PDF to study from (it uploads nothing)
+- shows deadlines from your course announcements and dates you added, and backs up your notes
 
 > **Unofficial student tool.** Not affiliated with, or endorsed by, the German University in Cairo (GUC).
 > It runs only on your own PC and uses your own CMS login. Your password stays in Windows Credential Manager and is only sent to `cms.guc.edu.eg`. There's no server and no tracking.
+
+## What CMS Sync needs
+
+- **Windows 10 or 11, 64-bit.**
+- **Microsoft Edge WebView2** for the app's window. Windows 11 already has it, and most Windows 10 PCs too. Without it, CMS Sync opens in your browser and links to [Microsoft's page](https://developer.microsoft.com/microsoft-edge/webview2/).
+- **Microsoft Office is optional.** It's only needed to show PowerPoint, Word and Excel files as PDFs, and to export them as PDFs. Everything else works without it.
+- **No Python needed:** everything else is inside the app.
 
 ## First start
 
@@ -94,7 +104,7 @@ A security problem? Please [report it privately](SECURITY.md).
 
 ## How to remove CMS Sync
 
-1. In the app, open **Settings → Remove CMS Sync from this PC**. It takes away what the app added to Windows: the *Start with Windows* entry, the desktop and Start menu shortcuts, the daily task and the password in Windows Credential Manager. The app's data in `%APPDATA%\CMSSync` (settings, notes, ticks, search index) is deleted only if you tick that.
+1. In the app, open **Settings → About → Remove CMS Sync from this PC**. It takes away what the app added to Windows: the *Start with Windows* entry, the desktop and Start menu shortcuts, the daily task and the password in Windows Credential Manager. The app's data in `%APPDATA%\CMSSync` (settings, notes, ticks, search index) is deleted only if you tick that.
 2. Close CMS Sync and delete `CMSSync.exe`.
 
 Your semester folders, downloaded files and backups are never touched.

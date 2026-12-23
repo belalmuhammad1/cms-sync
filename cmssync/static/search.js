@@ -29,8 +29,9 @@ async function sqLook(){            // how far the reading is; again every few s
   let st; try { st = await api(`search/status?everywhere=${all}`); } catch(e){ return; }
   if (all !== SQ.everywhere || !$("#sqState")) return;
   const sum = k => st.reduce((n, x) => n + x[k], 0), before = sqStatus, busy = st.some(x => x.waiting && !x.gone);
-  sqStatus = {done: sum("done"), waiting: sum("waiting")};
-  const no = [[sum("notext"), "scanned (no text in them)"], [sum("office"), "PowerPoint or Word files (preview one as PDF to include it)"], [sum("locked"), "locked with a password"], [sum("failed"), "damaged or too slow to read"]].filter(x => x[0]);
+  sqStatus = {scans: sum("notext"), done: sum("done"), waiting: sum("waiting")};
+  const one = (n, a, b) => n === 1 ? a : b, scans = sum("notext"), slides = sum("office"), canConvert = S.office.PowerPoint || S.office.Word;
+  const no = [[scans, one(scans, "scanned file (no text in it)", "scanned files (no text in them)")], [slides, one(slides, "PowerPoint or Word file", "PowerPoint or Word files") + (canConvert ? one(slides, " (preview it as PDF to include it)", " (preview one as PDF to include it)") : " (they need Microsoft Office; PDFs are searched without it)")], [sum("locked"), "locked with a password"], [sum("failed"), "damaged or too slow to read"]].filter(x => x[0]);
   const ready = plural(sqStatus.done, "file") + " can be searched";
   $("#sqState").innerHTML = (busy ? `<span class="spin">${icon("refresh-cw")}</span> Reading your files: ${plural(sqStatus.waiting, "file")} to go. ` : "") + ready + "."
     + (no.length ? ` Not included: ${no.map(([n, why]) => `<span class="num">${n}</span> ${why}`).join(", ")}.` : "");
@@ -53,7 +54,12 @@ const sqPages = (sem, f) => f.pages.map(p => `<button class="shit" onclick="open
 function sqList(){
   const box = $("#sqList"); if (!box) return;
   if (!sqFound){ box.innerHTML = `<div class="card">${empty("search", "Find a word in any lecture, sheet or solution", `A page must have all the words. Put words in “quotes” to find them next to each other.`)}</div>`; return; }
-  if (!sqFound.semesters.length){ box.innerHTML = `<div class="card">${empty("search", "No matches", sqFound.words.length ? `No page has ${sqFound.words.map(w => `“${esc(w)}”`).join(" and ")}${SQ.course || SQ.kind ? " with these filters" : ""}.` : "Type a word or a number.")}</div>`; return; }
+  if (!sqFound.semesters.length){
+    const w = sqFound.words, narrow = SQ.course || SQ.kind, try_ = [];
+    if (narrow) try_.push(`<button class="btn" onclick="SQ.course=SQ.kind='';$('#sqKind').value=$('#sqCourse').value='';sqGo()">Search all courses and types</button>`);
+    if (!SQ.everywhere && S.semesters.length > 1) try_.push(`<button class="btn" onclick="$('#sqAll input').checked=true;sqSet('everywhere',true)">Search all semesters</button>`);
+    box.innerHTML = `<div class="card">${empty("search", "No matches", !w.length ? "Type a word or a number." : `No page has ${w.map(x => `“${esc(x)}”`).join(" and ")}${narrow ? " with these filters" : ""}.`
+      + (w.length > 1 ? " Try fewer words." : " Try another word, or only the start of it.") + (sqStatus?.scans ? " Scanned pages can't be searched." : "") + (try_.length ? `<br><br>${try_.join(" ")}` : ""))}</div>`; return; }
   box.innerHTML = sqFound.semesters.map(s => `<div class="card"><h2>${SQ.everywhere ? esc(s.name) + ": " : ""}${plural(s.files.length + s.more, "file")}</h2>
     ${s.files.map(f => `<div class="sfile"><div>${icon(fileIcon(f.ext))}<b title="${esc(f.name)}">${esc(f.title)}</b>
         ${s.id === S.semester.id ? courseTag(f.course_key) : `<span class="ctag">${esc(f.course)}</span>`}<span class="muted">${TYPE_FOLDERS[f.kind] || ""}</span></div>

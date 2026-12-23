@@ -14,6 +14,8 @@ from urllib.parse import urljoin, urlparse
 import requests
 from bs4 import BeautifulSoup
 
+from .errors import Said
+
 DEFAULT_BASE = "https://cms.guc.edu.eg"
 HOME_PATH = "/apps/student/HomePageStn.aspx"
 COURSE_PATH = "/apps/student/CourseViewStn.aspx"
@@ -22,7 +24,7 @@ CODE_RE = re.compile(r"\|\s*([A-Z]{2,5}\s?\d{3,4})\s*\|")
 UPLOAD_TS_RE = re.compile(r"(\d{4}-\d{2}-\d{2}T\d{2}_\d{2}_\d{2})")
 
 
-class LoginError(Exception):
+class LoginError(Said):
     pass
 
 

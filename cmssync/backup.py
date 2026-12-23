@@ -25,7 +25,7 @@ import time
 import zipfile
 from pathlib import Path
 
-from .errors import plain
+from .errors import Said, plain
 from .rules import safe_name
 from .store import SEMESTER_KEYS, app_dir, upgrade
 
@@ -45,7 +45,7 @@ _told: dict[str, str] = {}      # semester -> the day you were told about that
 _looked: dict[str, float] = {}
 
 
-class BackupError(Exception):
+class BackupError(Said):
     pass
 
 
@@ -253,7 +253,7 @@ def _guarded(s, fn):
             errors[me] = f"Couldn't write the backup: {plain(e)}"
             raise BackupError(errors[me]) from e
         except BackupError as e:
-            errors[me] = str(e)
+            errors[me] = e.text
             raise
         errors.pop(me, None)
         return out
@@ -307,10 +307,10 @@ def daily(s) -> str:
         if not t or dt.date.fromtimestamp(t) != today:
             make(s)
     except Exception as e:
-        errors[me] = str(e)
+        errors[me] = plain(e)
         if _told.get(me) != today.isoformat():
             _told[me] = today.isoformat()
-            return str(e)
+            return errors[me]
     return ""
 
 

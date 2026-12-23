@@ -16,6 +16,7 @@ set PY=.venv\Scripts\python
   --add-data "LICENSE;." --add-data "NOTICE;." --add-data "THIRD_PARTY_NOTICES.md;." ^
   --hidden-import keyring.backends.Windows ^
   --hidden-import pystray._win32 --hidden-import webview.platforms.winforms ^
+  --exclude-module PIL.ImageMath --exclude-module PIL._imagingmath ^
   --collect-data webview --collect-binaries webview ^
   --hidden-import uvicorn.logging --hidden-import uvicorn.loops.auto ^
   --hidden-import uvicorn.protocols.http.auto ^

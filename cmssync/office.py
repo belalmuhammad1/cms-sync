@@ -18,6 +18,7 @@ import uuid
 import zipfile
 from pathlib import Path
 
+from .errors import Refused
 from .store import app_dir
 
 PROGRAMS = {**dict.fromkeys((".ppt", ".pptx", ".pps", ".ppsx"), "PowerPoint.Application"),
@@ -66,6 +67,11 @@ def can_convert(path: Path) -> bool:
         return False
 
 
+def installed() -> dict[str, bool]:
+    """{PowerPoint, Word, Excel: is it there?}"""
+    return {name: can_convert(Path("x" + ext)) for name, ext in (("PowerPoint", ".pptx"), ("Word", ".docx"), ("Excel", ".xlsx"))}
+
+
 # ---------------------------------------------------------------- converted PDFs
 
 def cache_dir() -> Path:
@@ -97,9 +103,9 @@ def convert(path: Path) -> Path:
     if out.is_file():
         return out
     if not can_convert(path):
-        raise RuntimeError("Microsoft Office isn't installed, so this file can't be shown as a PDF.")
+        raise Refused("Microsoft Office isn't installed, so this file can't be shown as a PDF. Open still works with any program that can read it.")
     if not _busy.acquire(blocking=False):
-        raise RuntimeError("Another file is being converted. Try again in a moment.")
+        raise Refused("Another file is being converted. Try again in a moment.")
     out.parent.mkdir(parents=True, exist_ok=True)
     for f in out.parent.glob("work-*"):         # left behind if the app was closed while Office worked
         try:
@@ -130,10 +136,10 @@ def convert(path: Path) -> Path:
     t.start()
     t.join(WAIT)
     if t.is_alive():
-        raise RuntimeError("Office isn't answering. If it shows a message, close it and try again.")
+        raise Refused("Office isn't answering. If it shows a message, close it and try again.")
     if "error" in result or not out.is_file():
         print(f"[office] {path.name}: {result.get('error')}")
-        raise RuntimeError("Office couldn't convert this file. Press Open to see it in Office.")
+        raise Refused("Office couldn't convert this file. Press Open to see it in Office.")
     return out
 
 
@@ -201,7 +207,7 @@ def _run_office(src: Path, pdf: Path):
     t.Start()
     t.Join()
     if failed:
-        raise RuntimeError(str(failed[0]))
+        raise RuntimeError(str(failed[0]))       # Office's own words: only for the log
 
 
 def _tidy(new: Path):
